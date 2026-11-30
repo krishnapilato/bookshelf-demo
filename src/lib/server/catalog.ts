@@ -6,7 +6,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import * as v from 'valibot';
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from '$app/env/private';
-import { indexBooks, searchIn, type Catalog, type Wanted } from '#lib/catalog/search.ts';
+import { indexBooks, searchIn, withBook, type Catalog, type Wanted } from '#lib/catalog/search.ts';
 import { withGenres } from '#lib/catalog/mock.ts';
 import { bookSchema, type Book, type SearchPage } from '#lib/catalog/types.ts';
 import mockBooks from './mock/books.json';
@@ -91,6 +91,11 @@ export async function openingShelf(): Promise<Book[]> {
 
 export async function searchCatalog(criteria: Wanted, offset?: number, limit?: number): Promise<SearchPage> {
 	return searchIn(await catalog(), criteria, offset, limit);
+}
+
+/** Con il libro di un link condiviso, se è a catalogo. */
+export async function shelfWithBook(books: readonly Book[], id: string | null): Promise<Book[]> {
+	return id === null ? [...books] : withBook(books, (await catalog()).books, id);
 }
 
 export async function catalogLetters(): Promise<string[]> {

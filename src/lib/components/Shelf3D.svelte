@@ -40,7 +40,7 @@
 				scene = ready;
 				// Al primo clic il volo è già pronto, modello compreso: niente attesa tra il clic e la partenza.
 				void import('#lib/shelf3d/flight.ts').then(({ prepareFlight }) =>
-					prepareFlight(asset('models/book.glb'))
+					prepareFlight({ shelf: asset('models/book-shelf.glb'), hand: asset('models/book.glb') })
 				);
 			})
 			.catch((error: unknown) => {

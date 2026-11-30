@@ -6,7 +6,7 @@ oppure: blender -b --factory-startup -P blender/book.py -- static/models/book.gl
 Legatura cartonata completa: piatti rigidi con angoli arrotondati e appena imbarcati, cerniere incassate,
 risguardi, dorso tondo con le cuffie, blocco a fascicoli con fogli sfalsati e taglio concavo, capitelli bicolori.
 Nei vertici (colore) ci sono le ombre di contatto e gli spigoli consumati: nessuna immagine incorporata.
-Le parti vengono unite per materiale per contenere le draw call.
+Le parti vengono unite per materiale per contenere le draw call; nel libro in mano copertina e dorso restano a sé, perché si muovono.
 
 Convenzioni lette dall'app (src/lib/shelf3d/scene.ts):
 - altezza 1, spessore SPINE_THICKNESS; l'app scala ogni libro sulle sue misure;
@@ -142,6 +142,9 @@ def board(side, cover, printed):
     outline = rounded_outline(0.063, BOOK_DEPTH, 0.0, 1.0, CORNER, 2 if SHELF else 5)
     rows = 2 if SHELF else 10
     def warp(y, z):
+        # Solo fuori: dentro il risguardo è incollato piatto, e il cartone non lo deve bucare.
+        if not outer_face:
+            return 0
         t = (y - 0.063) / (BOOK_DEPTH - 0.063)
         return WARP * (t ** 2 - 0.35 * math.sin(math.pi * z) * t)
     for outer_face in (True, False):
@@ -181,7 +184,7 @@ def board(side, cover, printed):
             if side < 0:
                 u = 1 - u
             loop[uv].uv = ((u + (1 if side > 0 else 0)) / 2, loop.vert.co.z)
-    add_object("FrontBoard" if side < 0 else "BackBoard", bm, [cover, printed], 0.0032)
+    add_object("CoverBoard" if side > 0 else "BackBoard", bm, [cover, printed], 0.0032)
 
 
 def page_block(pages):
@@ -276,14 +279,16 @@ def paint(obj):
     mesh.color_attributes.active_color = layer
 
 
-def merge_parts():
+def merge_parts(name, parts):
     """Applica gli smussi, unisce la geometria: glTF esporta una primitiva per materiale."""
-    bpy.ops.object.select_all(action="SELECT")
-    bpy.context.view_layer.objects.active = next(iter(bpy.context.scene.objects))
+    bpy.ops.object.select_all(action="DESELECT")
+    for part in parts:
+        part.select_set(True)
+    bpy.context.view_layer.objects.active = parts[0]
     bpy.ops.object.convert(target="MESH")
     bpy.ops.object.join()
     obj = bpy.context.object
-    obj.name = "BoundBook"
+    obj.name = name
     # Normali pesate: superfici piane e riflesso morbido sui bordi.
     normal = obj.modifiers.new("Weighted corner normals", "WEIGHTED_NORMAL")
     normal.keep_sharp = True
@@ -305,12 +310,19 @@ def build():
     board(1, cover, printed)
     for side in (-1, 1):
         x = side * (half - BOARD)
-        flat_box("Pastedown", (x - 0.0008, x + 0.0008), (0.026, BOOK_DEPTH - 0.008),
+        flat_box("CoverPastedown" if side > 0 else "Pastedown", (x - 0.0008, x + 0.0008), (0.026, BOOK_DEPTH - 0.008),
                  (0.008, 0.992), endpaper, 0.0006)
     page_block(pages)
     if not SHELF:
         headbands(cover, pages)
-    merge_parts()
+    parts = list(bpy.context.scene.objects)
+    # In mano il libro si apre: copertina e dorso si muovono, e sono oggetti a sé. Sullo scaffale è tutto uno.
+    cover_parts = [] if SHELF else [part for part in parts if part.name.startswith("Cover")]
+    spine_parts = [] if SHELF else [part for part in parts if part.name == "Spine"]
+    merge_parts("BoundBook", [part for part in parts if part not in cover_parts + spine_parts])
+    if not SHELF:
+        merge_parts("FrontCover", cover_parts)
+        merge_parts("SpinePlate", spine_parts)
 
 
 if __name__ == "__main__":

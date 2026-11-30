@@ -1,13 +1,13 @@
 /** La strada di un libro tra due posti: solo conti, niente pagina né Three.js. Le prove sono in flight-path.test.ts. */
 import type { Motion } from '#lib/shelf3d/motion.ts';
-import type { MorphPose } from '#lib/shelf3d/morph.ts';
+import type { BookPose } from '#lib/shelf3d/engine.ts';
 
 /** Un terzo più lento del vero: i gesti restano quelli calcolati, ma c'è il tempo di guardarli. */
 const PACE = 1.35;
 
 export interface Path {
-	from: MorphPose;
-	to: MorphPose;
+	from: BookPose;
+	to: BookPose;
 	motion: Motion;
 }
 
@@ -19,7 +19,7 @@ export const durationOf = ({ motion }: Path): number => motion.duration * PACE;
 export const contactOf = ({ motion }: Path): number => motion.contact * PACE;
 
 /** La posa dopo `ms` millisecondi, con `scale` pixel per metro: la strada è un arco, le misure cambiano in proporzione, il peso fa il resto. */
-export function poseAt({ from, to, motion }: Path, ms: number, scale: number): MorphPose {
+export function poseAt({ from, to, motion }: Path, ms: number, scale: number): BookPose {
 	const { progress, swing, drop } = motion.at(ms / PACE);
 	const way = clamp(progress, 0, 1);
 	const dx = to.x - from.x;

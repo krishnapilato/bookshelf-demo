@@ -6,7 +6,10 @@ declare global {
 		// interface Error {}
 		// interface Locals {}
 		// interface PageData {}
-		// interface PageState {}
+		interface PageState {
+			/** Il libro aperto: il tasto indietro lo richiude. */
+			book?: string;
+		}
 		// interface Platform {}
 	}
 }

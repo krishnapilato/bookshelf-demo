@@ -2,18 +2,26 @@
  * La dimostrazione per GitHub Pages: gli stessi componenti, il catalogo finto, nessun server. `npm run demo` scrive i
  * file in demo/build/.
  */
-import { copyFileSync, cpSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { Adapter } from '@sveltejs/kit';
 import { sveltekit } from '@sveltejs/kit/vite';
 import icons from 'unplugin-icons/vite';
+import * as v from 'valibot';
 import { defineConfig } from 'vite';
+import { withGenres } from '../src/lib/catalog/mock.ts';
+import { indexBooks } from '../src/lib/catalog/search.ts';
+import { bookSchema } from '../src/lib/catalog/types.ts';
 
 const OUT = 'build';
 
 // I file fermi sono quelli del sito, più il catalogo finto: si copiano, così anche `vite dev` li trova.
 cpSync('../static', 'static', { recursive: true });
 copyFileSync('../src/lib/server/mock/books.json', 'static/books.json');
+// Il primo scaffale, a parte: chi apre la pagina non aspetta tutto il catalogo.
+const mock = JSON.parse(readFileSync('static/books.json', 'utf8')) as { genre: string | null }[];
+const { newest, letters, genres } = indexBooks(v.parse(v.array(bookSchema), mock.map(withGenres)));
+writeFileSync('static/opening.json', JSON.stringify({ books: newest, letters, genres }));
 // L'immagine che LinkedIn e gli altri mostrano accanto al link.
 copyFileSync('anteprima.png', 'static/anteprima.png');
 

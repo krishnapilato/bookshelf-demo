@@ -130,6 +130,7 @@ export function createBook(kit: BookKit, { book, spine }: ShelfItem, printCovers
 			...paper
 		})
 	};
+	materials.Endpaper.userData['lining'] = true;
 	const byName: Record<string, THREE.MeshStandardMaterial> = materials;
 	const root = kit.model.clone();
 	const meshes: THREE.Mesh[] = [];

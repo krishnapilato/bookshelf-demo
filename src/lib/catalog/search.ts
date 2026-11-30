@@ -38,6 +38,13 @@ export function indexBooks(all: readonly Book[]): Catalog {
 	};
 }
 
+/** Lo scaffale, con il libro di un link condiviso: se non c'è già, sta per primo. */
+export function withBook(books: readonly Book[], all: readonly Book[], id: string | null): Book[] {
+	const wanted = id === null ? undefined : all.find((book) => book.id === id);
+	if (!wanted || books.some((book) => book.id === id)) return [...books];
+	return [wanted, ...books];
+}
+
 /** Più basso è, più il libro sta in alto nei risultati. */
 function relevance(title: string, author: string, query: string): number {
 	if (title.startsWith(query)) return 0;

@@ -10,7 +10,7 @@
 import type { ShelfItem } from '#lib/catalog/shelf.ts';
 import { matchingEyeHeight } from '#lib/shelf3d/book-model.ts';
 import { BOOK_HEIGHT_M, PLANK_EDGE } from '#lib/shelf3d/measures.ts';
-import { createMorph, type Morph, type MorphStage } from '#lib/shelf3d/morph.ts';
+import { getEngine, type Engine, type Stage as EngineStage } from '#lib/shelf3d/engine.ts';
 import { motionFor, thicknessOf } from '#lib/shelf3d/motion.ts';
 import { contactOf, durationOf, easeInOut, mix, poseAt } from './flight-path.ts';
 import { closeRow, openRow } from './list-rows.ts';
@@ -18,6 +18,7 @@ import { allRows, anySpine, plank, rowOf, scrollerOf, shelf, shelfDrawing, spine
 import { near, offstage, poseOf, travellers, type Traveller } from './travellers.ts';
 
 type View = 'shelf' | 'list';
+type ShelfStage = Required<EngineStage>;
 
 /** Il volo dei libri da una vista all'altra. Lo guida routes/+page.svelte: lift, cambio di pagina, land, release. */
 export interface ViewFlight {
@@ -45,9 +46,12 @@ const ROW_BEFORE_MS = 190;
 /** Vista quasi frontale: nell'elenco il dorso è piatto. */
 const LIST_EYE = 90;
 
+/** Le due immagini sono identiche: basta un velo, per non vedere il cambio. */
+const HANDOVER_MS = 90;
+
 const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 
-function shelfStage(): MorphStage {
+function shelfStage(): ShelfStage {
 	const bounds = shelf()?.getBoundingClientRect();
 	// La base dei libri, non il ripiano: lui sta ancora entrando, loro sono già al posto che avranno.
 	const spine = anySpine()?.getBoundingClientRect();
@@ -92,8 +96,8 @@ function farewellPlank(hidden: HTMLElement[]): (() => void) | null {
 class Stage implements ViewFlight {
 	private frame = 0;
 	private readonly began = performance.now();
-	private stage: MorphStage;
-	private target: MorphStage;
+	private stage: ShelfStage;
+	private target: ShelfStage;
 	private stageStart = Infinity;
 	private finish: (() => void) | undefined;
 	private leavePlank: (() => void) | null = null;
@@ -103,7 +107,7 @@ class Stage implements ViewFlight {
 
 	constructor(
 		private readonly canvas: HTMLCanvasElement,
-		private readonly morph: Morph,
+		private readonly engine: Engine,
 		private readonly books: Traveller[],
 		private readonly from: View
 	) {
@@ -143,7 +147,7 @@ class Stage implements ViewFlight {
 	}
 
 	/** Ombre e punto di vista passano dalla vista di partenza a quella d'arrivo. */
-	private currentStage(now: number): MorphStage {
+	private currentStage(now: number): ShelfStage {
 		const t = easeInOut((now - this.stageStart) / 1200);
 		return {
 			floor: this.target.ground > 0 ? this.target.floor : this.stage.floor,
@@ -153,8 +157,11 @@ class Stage implements ViewFlight {
 	}
 
 	private render(now: number): void {
-		this.morph.draw(
-			this.books.map(({ pose, flight }) => (flight?.landed && this.from === 'shelf' ? null : pose)),
+		this.engine.drawBooks(
+			this.canvas,
+			this.books.flatMap(({ item, pose, flight }) =>
+				flight?.landed && this.from === 'shelf' ? [] : [{ item, pose }]
+			),
 			this.currentStage(now)
 		);
 	}
@@ -296,7 +303,8 @@ class Stage implements ViewFlight {
 
 	async release(): Promise<void> {
 		for (const row of allRows()) row.style.visibility = '';
-		await this.canvas.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: 'forwards' }).finished;
+		await this.canvas.animate([{ opacity: 1 }, { opacity: 0 }], { duration: HANDOVER_MS, fill: 'forwards' })
+			.finished;
 		this.abort();
 	}
 
@@ -308,7 +316,6 @@ class Stage implements ViewFlight {
 		for (const element of this.hidden) element.style.visibility = '';
 		for (const name of ['visibility', '--cut', '--soft']) this.canvas.style.removeProperty(name);
 		for (const animation of this.canvas.getAnimations()) animation.cancel();
-		this.morph.dispose();
 	}
 }
 
@@ -323,20 +330,12 @@ export async function startViewSwitch(
 ): Promise<ViewFlight | null> {
 	const books = travellers(items);
 	if (books.length === 0) return null;
-	const preparing = createMorph(
-		canvas,
-		modelUrl,
-		books.map(({ item }) => item)
-	);
-	const morph = await Promise.race([preparing, wait(PREPARE_MS).then(() => null)]);
-	if (!morph) {
-		void preparing.then(
-			(late) => {
-				late.dispose();
-			},
-			() => undefined
-		);
-		return null;
-	}
-	return new Stage(canvas, morph, books, from);
+	const engine = await Promise.race([
+		getEngine(modelUrl).then(async (ready) => {
+			await ready.warm(books.map(({ item }) => item));
+			return ready;
+		}),
+		wait(PREPARE_MS).then(() => null)
+	]);
+	return engine ? new Stage(canvas, engine, books, from) : null;
 }

@@ -6,11 +6,15 @@
 	import { onMount, tick } from 'svelte';
 	import { asset } from '$app/paths';
 	import { useEventListener } from 'runed';
-	import { innerHeight } from 'svelte/reactivity/window';
+	import { prefersReducedMotion } from 'svelte/motion';
+	import { innerHeight, innerWidth } from 'svelte/reactivity/window';
 	import Close from '~icons/material-symbols/close-rounded';
+	import { SPREADS, spreadText } from '#lib/catalog/pages.ts';
 	import type { OpenedBook } from '#lib/catalog/shelf.ts';
 	import { flyBack, flyIn, openSheet } from '#lib/motion/book-flight.ts';
-	import type { Flight3D } from '#lib/shelf3d/flight.ts';
+	import { BookHand } from '#lib/motion/book-hand.svelte.ts';
+	import { feel } from '#lib/motion/feel.ts';
+	import type { Flight3D } from '#lib/shelf3d/held-book.ts';
 	import { report } from '#lib/report.ts';
 	import Book from './Book.svelte';
 
@@ -19,10 +23,14 @@
 		/** Il libro lascia lo scaffale: da qui in poi lo disegna il volo. */
 		ontakeoff: () => void;
 		onclosed: () => void;
+		/** Un colpo di lato: dopo questo, il libro accanto. */
+		onneighbour: (by: 1 | -1) => void;
 	}
 
-	let { opened, ontakeoff, onclosed }: Props = $props();
+	let { opened, ontakeoff, onclosed, onneighbour }: Props = $props();
 	const { book, spine, source, shelfFontSize } = $derived(opened);
+
+	const PAGES = SPREADS - 1;
 
 	let contentWidth = $state(820);
 
@@ -54,35 +62,45 @@
 			: { width: Math.round(spine.height * emSize), height: Math.round(spine.width * emSize) }
 	);
 
-	/** Dove e quando era il dito all'ultimo movimento; null se il libro non è in mano. */
-	let grip: { x: number; y: number; at: number } | null = $state(null);
+	/** Alto così quando è aperto (pose.ts): l'ombra gli sta sotto. */
+	const openHeight = $derived(Math.min(bookHeight * 0.94, ((innerWidth.current ?? 1280) * 0.97) / 1.5));
 
-	/** Girato una volta, il suggerimento non serve più. */
-	let turned = $state(false);
+	/** Le pagine girate, se il libro è aperto. */
+	let page: number | null = $state(null);
+	/** Il volo è finito: il libro è in mano. */
+	let inHand = $state(false);
 
-	function grab(event: PointerEvent): void {
-		if (!flight || event.button !== 0) return;
-		turned = true;
-		(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
-		grip = { x: event.clientX, y: event.clientY, at: event.timeStamp };
-		flight.hold();
+	const hand = new BookHand({
+		flight: () => (inHand ? flight : null),
+		middle: () => {
+			const { left = 0, width = 0 } = slot?.getBoundingClientRect() ?? {};
+			return left + width / 2;
+		},
+		onclose: () => void close(),
+		onneighbour: (by) => {
+			onneighbour(by);
+			void close();
+		}
+	});
+
+	/** Finché nessuno lo apre, ogni tanto la copertina si solleva e ricade: il libro si apre. */
+	const HINTS_MS = [420, 6000, 14000];
+
+	$effect(() => {
+		if (!inHand || page !== null || prefersReducedMotion.current) return;
+		const timers = HINTS_MS.map((ms) => setTimeout(() => flight?.hint(), ms));
+		return () => {
+			for (const timer of timers) clearTimeout(timer);
+		};
+	});
+
+	function toggle(): void {
+		if (page === null) flight?.open();
+		else flight?.shut();
 	}
 
-	function turn(event: PointerEvent): void {
-		if (!grip || !flight) return;
-		flight.drag(event.clientX - grip.x, event.clientY - grip.y, event.timeStamp - grip.at);
-		grip = { x: event.clientX, y: event.clientY, at: event.timeStamp };
-	}
-
-	/** Tenuto fermo un attimo prima di lasciarlo, il libro resta dov'è. */
-	const STILL_MS = 90;
-
-	function letGo(event: PointerEvent): void {
-		if (!grip || !flight) return;
-		if (event.timeStamp - grip.at > STILL_MS) flight.hold();
-		grip = null;
-		flight.release();
-	}
+	/** Verso il libro accanto, da tastiera. */
+	const NEIGHBOURS: Record<string, 1 | -1> = { PageDown: 1, PageUp: -1 };
 
 	const ARROWS: Record<string, readonly [number, number]> = {
 		ArrowLeft: [-30, 0],
@@ -91,11 +109,23 @@
 		ArrowDown: [0, 24]
 	};
 
-	/** Le frecce girano il libro, Home lo rimette di tre quarti. */
+	/** Le frecce girano il libro, o le pagine se è aperto. Home lo rimette di tre quarti, o lo chiude. */
 	function turnWithKeys(event: KeyboardEvent): void {
+		const beside = NEIGHBOURS[event.key];
+		if (beside && inHand) {
+			event.preventDefault();
+			onneighbour(beside);
+			void close();
+			return;
+		}
 		const step = ARROWS[event.key];
 		if (!flight || (!step && event.key !== 'Home')) return;
 		event.preventDefault();
+		if (page !== null) {
+			if (!step) flight.shut();
+			else if (step[0] !== 0) flight.turnPage(step[0] > 0 ? 1 : -1);
+			return;
+		}
 		if (step) {
 			flight.drag(step[0], step[1], 120);
 			flight.hold();
@@ -116,10 +146,11 @@
 		};
 	}
 
-	async function close(): Promise<void> {
+	export async function close(): Promise<void> {
 		const parts = flightParts();
 		if (closing || !parts) return;
 		closing = true;
+		inHand = false;
 		if (flight || !opened.shelf3d || flight3dFailed) await flyBack(parts);
 		dialog?.close();
 		onclosed();
@@ -130,7 +161,15 @@
 		if (!opened.shelf3d || !canvas) return null;
 		try {
 			const { createFlight } = await import('#lib/shelf3d/flight.ts');
-			return await createFlight(canvas, asset('models/book.glb'), { book, spine });
+			return await createFlight(
+				canvas,
+				{ shelf: asset('models/book-shelf.glb'), hand: asset('models/book.glb') },
+				{ book, spine },
+				() => {
+					page = flight?.page ?? null;
+				},
+				feel
+			);
 		} catch (error) {
 			report('volo 3D del libro, vola il dorso piatto', error);
 			flight3dFailed = true;
@@ -152,7 +191,9 @@
 				return;
 			}
 			flight = prepared;
-			flyIn({ ...parts, flight });
+			void flyIn({ ...parts, flight }).then(() => {
+				inHand = generation === mountGeneration;
+			});
 			ontakeoff();
 			sheet.reveal();
 		})();
@@ -176,7 +217,9 @@
 		'click',
 		(event) => {
 			const target = event.target as HTMLElement;
-			if (target === dialog || target === backdrop || target.hasAttribute('data-dismiss')) void close();
+			const outside = target === dialog || target === backdrop || target.hasAttribute('data-dismiss');
+			if (outside && !hand.swiped) void close();
+			hand.swiped = false;
 		}
 	);
 </script>
@@ -185,30 +228,62 @@
 	<div class="backdrop" bind:this={backdrop}></div>
 	<canvas class="flight" bind:this={flightCanvas} aria-hidden="true"></canvas>
 
-	<div class="content" data-dismiss>
+	<!-- Le frecce della scheda fanno lo stesso: il trascinamento non è l'unico modo. -->
+	<!-- svelte-ignore a11y_no_static_element_interactions -->
+	<div
+		class="content"
+		class:three-d={in3d}
+		class:over={hand.over}
+		class:gripped={hand.gripped}
+		data-dismiss
+		onpointerdown={(event) => {
+			hand.down(event);
+		}}
+		onpointermove={(event) => {
+			hand.move(event);
+		}}
+		onpointerup={(event) => {
+			hand.up(event);
+		}}
+		onpointercancel={(event) => {
+			hand.up(event);
+		}}
+		onpointerleave={() => {
+			hand.leave();
+		}}
+		onwheel={(event) => {
+			hand.wheel(event);
+		}}
+	>
 		<div class="measure" bind:clientWidth={contentWidth}></div>
-		<!-- Le frecce della scheda fanno lo stesso: il trascinamento non è l'unico modo. -->
-		<!-- svelte-ignore a11y_no_static_element_interactions -->
 		<div
 			class="slot"
 			class:three-d={in3d}
-			class:gripped={grip !== null}
+			class:open={page !== null}
 			bind:this={slot}
-			onpointerdown={grab}
-			onpointermove={turn}
-			onpointerup={letGo}
-			onpointercancel={letGo}
-			ondblclick={() => flight?.reset()}
 			style:width="{place.width}px"
 			style:height="{place.height}px"
+			style:--reading="{openHeight}px"
 		>
 			<div class="shadow" bind:this={shadow}></div>
 			<Book {book} {spine} bind:ref={flyer} class="flyer" aria-hidden="true" style="font-size: {emSize}px" />
 		</div>
 
 		<h2 id="book-title" class="sr-only">{book.title}, {book.author}</h2>
-		{#if in3d && !turned}<p class="hint">Trascina per girarlo</p>{/if}
+		<p class="sr-only" aria-live="polite">{page === null ? '' : spreadText(book, page)}</p>
 	</div>
+
+	{#if in3d && flight}
+		<div class="tools" inert={!inHand}>
+			{#if page !== null}
+				<button type="button" onclick={() => flight?.turnPage(-1)}>Pagina prima</button>
+			{/if}
+			<button type="button" onclick={toggle}>{page === null ? 'Apri il libro' : 'Chiudi il libro'}</button>
+			{#if page !== null && page < PAGES}
+				<button type="button" onclick={() => flight?.turnPage(1)}>Pagina dopo</button>
+			{/if}
+		</div>
+	{/if}
 
 	<button type="button" class="close" onclick={close} aria-label="Chiudi la scheda">
 		<Close aria-hidden="true" />
@@ -252,6 +327,7 @@
 		width: 100%;
 		height: 100%;
 		pointer-events: none;
+		z-index: 2;
 	}
 
 	.content {
@@ -300,38 +376,61 @@
 	}
 
 	/* In mano: la mano aperta invita a prenderlo, chiusa lo tiene. Il dito gira il libro, non la pagina. */
-	.slot.three-d {
+	.content.three-d {
 		touch-action: none;
+	}
+
+	/* La mano solo sopra il libro, dove c'è davvero qualcosa da prendere. */
+	.content.over {
 		cursor: var(--cursor-grab);
 	}
 
-	.slot.three-d.gripped {
+	.content.gripped {
 		cursor: var(--cursor-grabbing);
 	}
 
 	/* L'ombra di un libro in piedi: larga e bassa, ai suoi piedi. */
 	.slot.three-d .shadow {
+		transition: inset 900ms var(--md-ease-effects);
 		inset: 94% 2% -8%;
 	}
 
-	/* In fondo, lontano dal libro; arriva quando si è posato. */
-	.hint {
-		position: fixed;
-		right: 0;
-		bottom: calc(clamp(12px, 4svh, 40px) + env(safe-area-inset-bottom));
-		left: 0;
-		margin: 0;
-		font-size: calc(15px * var(--ui-scale));
-		text-align: center;
-		color: var(--md-on-surface);
-		pointer-events: none;
-		animation: hint-in 700ms 2s var(--md-ease-effects) backwards;
+	/* Aperto, l'ombra si allarga e si abbassa con lui. */
+	.slot.three-d.open .shadow {
+		inset: calc(50% + var(--reading) * 0.49) calc(50% - var(--reading) * 0.66)
+			calc(50% - var(--reading) * 0.63);
 	}
 
-	@keyframes hint-in {
-		from {
-			opacity: 0;
-		}
+	/* Il libro si apre toccandolo: i comandi servono a chi usa la tastiera, e si vedono solo allora. */
+	.tools {
+		position: fixed;
+		right: 0;
+		bottom: calc(16px + env(safe-area-inset-bottom));
+		left: 0;
+		z-index: 3;
+		display: flex;
+		gap: 8px;
+		justify-content: center;
+		pointer-events: none;
+		opacity: 0;
+	}
+
+	.tools:has(:focus-visible) {
+		opacity: 1;
+	}
+
+	.tools button {
+		display: inline-flex;
+		align-items: center;
+		height: 48px;
+		padding: 0 20px;
+		border: 0;
+		border-radius: var(--md-shape-full);
+		font: inherit;
+		font-size: calc(15px * var(--ui-scale));
+		font-weight: 600;
+		color: var(--md-on-surface-variant);
+		background: var(--md-surface-container-high);
 	}
 
 	/* Con il volo in 3D il dorso HTML e la sua ombra piatta restano solo a tenere il posto. */

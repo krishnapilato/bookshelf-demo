@@ -1,7 +1,7 @@
 /** Quali libri volano da una vista all'altra, e da dove partono: ciò che si legge dalla pagina prima di muoverli. */
 import type { ShelfItem } from '#lib/catalog/shelf.ts';
 import { NEARBY_PX } from '#lib/shelf3d/measures.ts';
-import type { MorphPose } from '#lib/shelf3d/morph.ts';
+import type { BookPose } from '#lib/shelf3d/engine.ts';
 import type { Path } from './flight-path.ts';
 import { reachFrom } from './reach.ts';
 import { listOf, shelfEm, spineOf } from './shelf-dom.ts';
@@ -12,8 +12,8 @@ const ROW_PX = 60;
 export interface Traveller {
 	item: ShelfItem;
 	/** Dov'è adesso. */
-	pose: MorphPose;
-	home: MorphPose;
+	pose: BookPose;
+	home: BookPose;
 	/** Si vedeva nella vista di partenza. */
 	visible: boolean;
 	/** Si vedeva, o spunta appena i libri si sporgono: deve andarsene con gli altri. */
@@ -21,7 +21,7 @@ export interface Traveller {
 	flight: (Path & { start: number; landed: boolean }) | null;
 }
 
-export function poseOf(element: HTMLElement): MorphPose {
+export function poseOf(element: HTMLElement): BookPose {
 	const rect = element.getBoundingClientRect();
 	return {
 		x: rect.left + rect.width / 2,
@@ -35,7 +35,7 @@ export function poseOf(element: HTMLElement): MorphPose {
 	};
 }
 
-function inside({ x, y, thickness, height }: MorphPose, margin = 0): boolean {
+function inside({ x, y, thickness, height }: BookPose, margin = 0): boolean {
 	return (
 		x + thickness / 2 > -margin &&
 		x - thickness / 2 < window.innerWidth + margin &&
@@ -45,7 +45,7 @@ function inside({ x, y, thickness, height }: MorphPose, margin = 0): boolean {
 }
 
 /** Il centro del dorso è nella parte che si vede: oltre il bordo di chi scorre non si vede più. */
-function seen(spine: HTMLElement, pose: MorphPose): boolean {
+function seen(spine: HTMLElement, pose: BookPose): boolean {
 	const scroller = spine.closest('.scroller')?.getBoundingClientRect();
 	if (!inside(pose) || !scroller) return false;
 	return listOf(spine)
@@ -54,12 +54,12 @@ function seen(spine: HTMLElement, pose: MorphPose): boolean {
 }
 
 /** Sullo scaffale conta anche chi sta appena oltre i bordi: in 3D sporge, e la fila non deve finire a metà. */
-export function near(spine: HTMLElement, pose: MorphPose): boolean {
+export function near(spine: HTMLElement, pose: BookPose): boolean {
 	return listOf(spine) ? seen(spine, pose) : inside(pose, NEARBY_PX);
 }
 
 /** Nell'elenco chi non si vede aspetta appena oltre la finestra, intero: nessuno appare o svanisce a mezz'aria. */
-export function offstage(spine: HTMLElement, pose: MorphPose): MorphPose {
+export function offstage(spine: HTMLElement, pose: BookPose): BookPose {
 	if (!listOf(spine)) return pose;
 	const gap = pose.height * 1.2;
 	return { ...pose, y: pose.y < window.innerHeight / 2 ? -gap : window.innerHeight + gap };

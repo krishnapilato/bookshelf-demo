@@ -39,6 +39,21 @@ export function readCriteria(params: URLSearchParams): Criteria {
 	return { query, filters, view: params.get(VIEW_PARAM) === LIST_VALUE ? 'list' : 'shelf' };
 }
 
+const BOOK_PARAM = 'libro';
+
+/** Il libro aperto, se l'indirizzo ne nomina uno plausibile. */
+export function readBook(params: URLSearchParams): string | null {
+	const id = params.get(BOOK_PARAM);
+	return id && /^[a-z0-9-]{1,40}$/.test(id) ? id : null;
+}
+
+/** L'indirizzo di un libro, sullo scaffale in cui lo si guarda. */
+export function bookParams(criteria: Criteria, id: string): string {
+	const params = writeCriteria(criteria);
+	params.set(BOOK_PARAM, id);
+	return params.toString();
+}
+
 export function writeCriteria({ query, filters, view }: Criteria): URLSearchParams {
 	const params = new URLSearchParams();
 	if (query) params.set('q', query);

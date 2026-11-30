@@ -35,15 +35,19 @@ forms, no cookies, no personal data. The interface is in Italian; _dorso_ is the
 
 ## At a glance
 
-| What                   | How                                                                                           |
-| ---------------------- | --------------------------------------------------------------------------------------------- |
-| **Search and filters** | Text, genre, author initial, year; only books available right now                             |
-| **3D shelf**           | Blender models in Three.js, on top of real HTML buttons; without WebGL a CSS shelf takes over |
-| **Book in hand**       | It leans out and lands at a three-quarter angle; drag it or use the arrow keys to turn it     |
-| **Shelf ↔ list**       | Every book flies to its place, with its own weight                                            |
-| **Physics**            | Mass, air, inertia and friction in Rust; the browser only receives a table                    |
-| **Phones first**       | 48 px targets, landscape and notches included                                                 |
-| **Scale**              | Tested with 10,000 books: 50 on opening, then pages of 48 while scrolling                     |
+| What                   | How                                                                                                                            |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| **Search and filters** | Text, genre, author initial, year; only books available right now                                                              |
+| **3D shelf**           | Blender models in Three.js, on top of real HTML buttons; without WebGL a CSS shelf takes over                                  |
+| **Book in hand**       | It leans out and lands at a three-quarter angle; drag to turn it, pinch or scroll to come closer, throw it down to put it back |
+| **Open it**            | Tap, or pull the cover: printed endpapers, pages that bend and cast shadows, a title page and the library card                 |
+| **Living shelf**       | Neighbours lean into the gap, books sway while scrolling, and a search moves them instead of replacing them                    |
+| **Share a book**       | An open book has its own address; the back button closes it, a side swipe opens the one next to it                             |
+| **Feel**               | Quiet paper and wood sounds, synthesised; a light tap where phones can vibrate                                                 |
+| **Shelf ↔ list**       | Every book flies to its place, with its own weight                                                                             |
+| **Physics**            | Mass, air, inertia and friction in Rust; the browser only receives a table                                                     |
+| **Phones first**       | 48 px targets, landscape and notches included                                                                                  |
+| **Scale**              | Tested with 10,000 books: the first shelf is 8 kB, the rest arrives when the page is idle or someone searches                  |
 
 ## Architecture
 
@@ -75,12 +79,17 @@ flowchart LR
     end
     subgraph run [In the browser]
         buttons["HTML buttons"] --> scene["scene.ts<br/>shelf"]
-        buttons -- "click" --> flight["flight.ts<br/>book in hand"]
-        morph["morph.ts<br/>shelf ↔ list"]
+        buttons -- "click" --> flight["flight.ts · reading.ts<br/>book in hand"]
+        switch["view-switch.ts<br/>shelf ↔ list"]
+        scene & flight & switch --> engine["engine.ts<br/>one WebGL context"]
     end
-    glb --> scene & flight & morph
-    table --> flight & morph
+    glb --> engine
+    table --> flight & switch
 ```
+
+**One WebGL context for everything.** It draws off-screen and copies to three surfaces (shelf, flight, book in hand), so
+models, programs and printed spines are shared: switching between shelf and list starts in 55 ms the first time and
+under 10 ms afterwards, down from 433 ms.
 
 There are two book models: a light one for the shelf, a detailed one for the book in hand. A test compares the
 measurements used by TypeScript, Blender and Rust.

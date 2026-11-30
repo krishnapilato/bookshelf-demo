@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { tick, untrack } from 'svelte';
+	import { prefersReducedMotion } from 'svelte/motion';
 	import { useEventListener, watch } from 'runed';
 	import type { OpenedBook, ShelfItem } from '#lib/catalog/shelf.ts';
 	import type { Book as BookData } from '#lib/catalog/types.ts';
@@ -44,6 +45,54 @@
 		// Compare dove resterà: se si muovesse, i libri già in volo sembrerebbero mancarlo.
 		if (landing) plank?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 700, easing: 'ease-out' });
 	});
+
+	/** Dov'erano i dorsi prima che i libri cambiassero. */
+	let before = new Map<string, number>();
+
+	$effect.pre(() => {
+		const next = items;
+		before = untrack(
+			() =>
+				new Map(
+					next.flatMap(({ book }): [string, number][] => {
+						const button = buttons[book.id];
+						return button?.isConnected ? [[book.id, button.getBoundingClientRect().left]] : [];
+					})
+				)
+		);
+	});
+
+	/** Una ricerca sposta i libri: chi resta scorre al suo posto nuovo, chi arriva entra dal bordo, in fila. */
+	async function rearrange(): Promise<void> {
+		const old = before;
+		await tick();
+		const view = scroller?.getBoundingClientRect();
+		if (!view || prefersReducedMotion.current) return;
+		let entering = 0;
+		const moving: Promise<unknown>[] = [];
+		for (const { book } of items) {
+			const button = buttons[book.id];
+			const to = button?.getBoundingClientRect();
+			if (!button || !to || to.left > view.right + NEARBY_PX) continue;
+			const was = old.get(book.id);
+			const from = was ?? Math.max(view.right, to.left) + 60;
+			const delay = was === undefined ? 120 + entering++ * 22 : 0;
+			if (Math.abs(from - to.left) < 1) continue;
+			const animation = button.animate(
+				[{ transform: `translateX(${String(from - to.left)}px)` }, { transform: 'none' }],
+				{ duration: 900, delay, easing: 'cubic-bezier(.3,.05,.15,1)', fill: 'backwards' }
+			);
+			moving.push(animation.finished.catch(() => undefined));
+		}
+		await Promise.all(moving);
+	}
+
+	/** La prima volta, o dal vuoto, i libri salgono; quelli caricati scorrendo salgono in coda; una ricerca li sposta. */
+	function showBooks(previous: number | null, appended: boolean): Promise<void> {
+		if (previous === null) return riseBooks(120, 0);
+		if (appended) return riseBooks(0, previous);
+		return previous === 0 ? riseBooks(0, 0) : rearrange();
+	}
 
 	/** I dorsi salgono uno dopo l'altro; `from` salta quelli già sullo scaffale. */
 	async function riseBooks(delay: number, from: number): Promise<void> {
@@ -99,8 +148,7 @@
 				loadMoreIfNearEnd();
 				return;
 			}
-			const delay = previous === undefined ? 120 : 0;
-			void riseBooks(delay, appended ? previous.length : 0).then(() => {
+			void showBooks(previous?.length ?? null, appended).then(() => {
 				loadMoreIfNearEnd();
 			});
 		}
@@ -135,6 +183,22 @@
 			shelf3d: rendered3d,
 			tilted: rendered3d && source.matches(':hover, :focus-visible')
 		});
+	}
+
+	/** Apre un libro dal suo codice, portandolo in vista: un link condiviso, o il libro accanto. */
+	export async function openById(id: string): Promise<boolean> {
+		const item = items.find(({ book }) => book.id === id);
+		const button = buttons[id];
+		if (!item || !button || !scroller) return false;
+		const view = scroller.getBoundingClientRect();
+		const rect = button.getBoundingClientRect();
+		if (rect.left < view.left + rect.width || rect.right > view.right - rect.width) {
+			scroller.scrollLeft += rect.left + rect.width / 2 - (view.left + view.width / 2);
+			// Un fotogramma, perché lo scaffale si ridisegni dove è arrivato.
+			await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+		}
+		open(item.book, item.spine);
+		return true;
 	}
 
 	function showCaption(book: BookData): void {
@@ -311,6 +375,9 @@
 		display: flex;
 		align-items: flex-end;
 		width: max-content;
+
+		/* Anche senza libri lo scaffale resta alto uguale: il ripiano non si sposta. */
+		min-height: 30em;
 		margin: 0 auto;
 		padding: 0 2em;
 

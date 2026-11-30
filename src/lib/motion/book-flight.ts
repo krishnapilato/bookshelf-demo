@@ -3,7 +3,7 @@
  * (src/lib/shelf3d/flight.ts) quando WebGL c'è, altrimenti vola il dorso HTML, piatto.
  */
 
-import type { Flight3D } from '#lib/shelf3d/flight.ts';
+import type { Flight3D } from '#lib/shelf3d/held-book.ts';
 
 interface SheetParts {
 	backdrop: HTMLElement;
@@ -60,24 +60,28 @@ export function openSheet({ backdrop, shadow }: SheetParts): { reveal: () => voi
 	};
 }
 
-export function flyIn(parts: FlightParts): void {
+export async function flyIn(parts: FlightParts): Promise<void> {
 	const { source, slot, flyer, tilted, flight } = parts;
 	if (flight) {
-		void flight.flyIn(source.getBoundingClientRect(), slot, tilted);
+		await flight.flyIn(source.getBoundingClientRect(), slot, tilted);
 		return;
 	}
-	flyer.animate(
+	await flyer.animate(
 		[
 			{ transform: onShelf(parts), easing: 'cubic-bezier(.33,0,.15,1)' },
 			{ offset: 0.24, transform: onShelf(parts, 28), easing: 'cubic-bezier(.5,0,.1,1)' },
 			{ transform: LANDED }
 		],
 		{ duration: 1350 }
-	);
+	).finished;
 }
 
 export async function flyBack(parts: FlightParts & SheetParts): Promise<void> {
 	const { source, slot, flyer, backdrop, shadow, flight } = parts;
+	// Prima si chiude del tutto, poi torna: un libro non si rimette a posto aperto, e fino ad allora la scheda resta.
+	// I vicini che si erano appoggiati si raddrizzano già adesso: quando lui torna, il suo posto è lì, vuoto.
+	source.dispatchEvent(new Event('dorso:make-room', { bubbles: true }));
+	if (flight) await flight.shutFully();
 	shadow.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, fill: 'forwards', easing: 'ease-in' });
 	backdrop.animate([blur(true), blur(false)], {
 		duration: 900,

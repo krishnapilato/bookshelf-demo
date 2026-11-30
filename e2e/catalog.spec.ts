@@ -99,13 +99,13 @@ test('scrolling to the end of a long shelf brings the next books', async ({ page
 	await expect(spines(page)).toHaveCount(PAGE_SIZE * 2);
 });
 
-test('an open book has nothing to fill in or press, only a way out', async ({ page }) => {
+test('an open book has nothing to fill in: it opens, and it closes', async ({ page }) => {
 	await (await findBook(page, 'Il quaderno blu')).click();
 
 	const dialog = bookDialog(page);
 	await expect(dialog).toBeVisible();
 	await expect(dialog.getByRole('heading', { name: /^Il quaderno blu,/ })).toBeAttached();
-	await expect(dialog.getByRole('button')).toHaveCount(1);
+	await expect(dialog.getByRole('button', { name: 'Chiudi la scheda' })).toBeAttached();
 	await expect(dialog.getByRole('textbox')).toHaveCount(0);
 	await expect(dialog.getByRole('link')).toHaveCount(0);
 });
@@ -281,7 +281,8 @@ async function closeOverNeighbour(
 
 test('after the book lands, the neighbour under the pointer does not jump towards the viewer', async ({
 	page
-}) => {
+}, testInfo) => {
+	test.skip(testInfo.project.name === 'mobile', 'sul telefono il puntatore non resta sul vicino');
 	const { neighbour } = await closeOverNeighbour(page);
 	await expect(neighbour, "il vicino non scatta all'atterraggio").toHaveAttribute('data-returning', '');
 	await expect(shelf(page).locator('.caption.visible')).toHaveCount(0);

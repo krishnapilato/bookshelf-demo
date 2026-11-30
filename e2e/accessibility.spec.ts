@@ -42,11 +42,11 @@ test('the book flies in 3D even when the system asks for reduced motion', async 
 		Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
 			value(this: HTMLCanvasElement, type: string, options?: unknown) {
 				const context = original.call(this, type, options);
-				if (this.classList.contains('flight') && context instanceof WebGL2RenderingContext) {
-					const clear = context.clear.bind(context);
-					context.clear = (mask: number) => {
+				if (this.classList.contains('flight') && context instanceof CanvasRenderingContext2D) {
+					const draw = context.drawImage.bind(context) as (...args: unknown[]) => void;
+					context.drawImage = (...args: unknown[]) => {
 						counter.frames++;
-						clear(mask);
+						draw(...args);
 					};
 				}
 				return context;

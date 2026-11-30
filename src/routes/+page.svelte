@@ -3,8 +3,9 @@
 	import { prefersReducedMotion } from 'svelte/motion';
 	import { goto } from '$app/navigation';
 	import { asset, resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import { Debounced, watch } from 'runed';
-	import { hasCriteria, writeCriteria, type Criteria } from '#lib/catalog/criteria.ts';
+	import { bookParams, hasCriteria, writeCriteria, type Criteria } from '#lib/catalog/criteria.ts';
 	import type { Filters } from '#lib/catalog/filters.ts';
 	import { LIBRARY } from '#lib/catalog/format.ts';
 	import type { OpenedBook } from '#lib/catalog/shelf.ts';
@@ -24,6 +25,9 @@
 
 	let { data }: PageProps = $props();
 
+	/** Quanti libri si preparano per il primo volo: quelli che uno schermo largo mostra. */
+	const WARM_BOOKS = 60;
+
 	const count = new Intl.NumberFormat('it-IT');
 
 	let search = $state(untrack(() => data.criteria.query));
@@ -36,7 +40,13 @@
 	let loading = false;
 	let top: HTMLElement | undefined = $state();
 	/** Le due viste sanno smontarsi; a schermo ce n'è una sola. */
-	let view: { leave: () => Promise<void> } | undefined = $state();
+	let view: { leave: () => Promise<void>; openById?: (id: string) => Promise<boolean> } | undefined =
+		$state();
+	let modal: { close: () => Promise<void> } | undefined = $state();
+	/** Il libro da aprire quando questo è tornato al suo posto. */
+	let next: string | null = null;
+	/** Il libro del link con cui si è arrivati: si apre una volta sola, a scaffale pronto. */
+	let linked = untrack(() => data.linked);
 	let switching = false;
 	/** Un clic arrivato a volo in corso: vale, appena i libri sono posati. */
 	let switchAgain = false;
@@ -120,6 +130,24 @@
 		}
 	}
 
+	// Lo scaffale scalda i suoi libri disegnandoli; nell'elenco si fa nei momenti liberi, così il volo parte subito.
+	$effect(() => {
+		if (!list || prefersReducedMotion.current) return;
+		const wanted = items.slice(0, WARM_BOOKS);
+		let stop: (() => void) | undefined;
+		let left = false;
+		void import('#lib/shelf3d/engine.ts').then(
+			({ warmWhenIdle }) => {
+				if (!left) stop = warmWhenIdle(asset('models/book-shelf.glb'), wanted);
+			},
+			report.bind(null, 'preparazione dei libri')
+		);
+		return () => {
+			left = true;
+			stop?.();
+		};
+	});
+
 	async function landBooks(flight: ViewFlight): Promise<void> {
 		await flight.land();
 		if (!list) {
@@ -170,6 +198,37 @@
 		}
 	}
 
+	/** Il libro si apre, e l'indirizzo lo dice: si condivide, e il tasto indietro lo richiude. */
+	function openBook(book: OpenedBook): void {
+		if (opened) return;
+		opened = book;
+		const id = book.book.id;
+		void goto(resolve(`/?${bookParams(data.criteria, id)}`), { state: { book: id }, shallow: true });
+	}
+
+	// Il tasto indietro toglie il libro dalla cronologia: la scheda si chiude.
+	let named = false;
+	$effect(() => {
+		const open = page.state.book !== undefined;
+		if (named && !open) untrack(() => void modal?.close());
+		named = open;
+	});
+
+	function openLinked(): void {
+		const id = linked;
+		linked = null;
+		if (id === null) return;
+		const params = writeCriteria(data.criteria).toString();
+		void goto(params ? resolve(`/?${params}`) : resolve('/'), { state: {}, shallow: true, replace: true });
+		// Prima si vede lo scaffale, poi il libro ne esce.
+		setTimeout(() => void view?.openById?.(id), 1400);
+	}
+
+	function queueNeighbour(by: 1 | -1): void {
+		const at = items.findIndex(({ book }) => book.id === opened?.book.id);
+		next = items[at + by]?.book.id ?? null;
+	}
+
 	async function closeBook(): Promise<void> {
 		const source = opened?.source;
 		opened = null;
@@ -179,6 +238,14 @@
 		// Il canvas del volo è appena sparito: ridisegna lo scaffale nello stesso paint,
 		// senza aspettare il rAF del MutationObserver e lasciare un fotogramma vuoto.
 		source?.dispatchEvent(new Event('dorso:book-return', { bubbles: true }));
+		// Chiuso dalla scheda, non dal tasto indietro: si torna all'indirizzo di prima.
+		if (page.state.book !== undefined) {
+			named = false;
+			history.back();
+		}
+		const id = next;
+		next = null;
+		if (id !== null) setTimeout(() => void view?.openById?.(id), 120);
 	}
 </script>
 
@@ -222,12 +289,13 @@
 				{items}
 				arriving={arrival !== 'none'}
 				flat={arrival === 'flying'}
-				ondrawn={() => shelfDrawn?.()}
+				ondrawn={() => {
+					shelfDrawn?.();
+					openLinked();
+				}}
 				openId={flying ? (opened?.book.id ?? null) : null}
 				locked={opened !== null || menuOpen || arrival !== 'none'}
-				onopen={(book) => {
-					opened ??= book;
-				}}
+				onopen={openBook}
 				onneedmore={() => void loadMore()}
 			/>
 		{/if}
@@ -240,11 +308,13 @@
 
 {#if opened}
 	<BookModal
+		bind:this={modal}
 		{opened}
 		ontakeoff={() => {
 			flying = true;
 		}}
 		onclosed={() => void closeBook()}
+		onneighbour={queueNeighbour}
 	/>
 {/if}
 
