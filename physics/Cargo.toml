@@ -1,0 +1,14 @@
+[package]
+name = "dorso-physics"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "La fisica dei libri di Dorso: traiettorie calcolate con le forze, scritte in una tabella per il sito."
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "deny", priority = -1 }

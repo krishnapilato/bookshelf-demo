@@ -1,0 +1,12 @@
+[
+	{
+		"name": "JavaScript del client (brotli)",
+		"path": ".svelte-kit/output/client/_app/immutable/**/*.js",
+		"limit": "220 kB"
+	},
+	{
+		"name": "CSS del client (brotli)",
+		"path": ".svelte-kit/output/client/_app/immutable/**/*.css",
+		"limit": "8 kB"
+	}
+]

@@ -1,0 +1,6 @@
+# Si compila per WASI e si esegue con Node: basta Rust, senza compilatori C né Visual Studio.
+[build]
+target = "wasm32-wasip1"
+
+[target.wasm32-wasip1]
+runner = ["node", "--disable-warning=ExperimentalWarning", "../scripts/run-wasi.ts"]

@@ -1,0 +1,362 @@
+[
+	{
+		"id": "n-01",
+		"title": "Il giardino di Putignano",
+		"author": "Vitalico Annunziata",
+		"genre": "Narrativa",
+		"year": 2014,
+		"dueBack": null,
+		"addedAt": "2026-11-18",
+		"recommended": true
+	},
+	{
+		"id": "n-02",
+		"title": "Il fiume di Cantagallo",
+		"author": "Giuliano Gargiulo",
+		"genre": "Narrativa",
+		"year": 2019,
+		"dueBack": "2026-12-12",
+		"addedAt": "2026-11-12",
+		"recommended": false
+	},
+	{
+		"id": "n-03",
+		"title": "Nebbia a Quarto Clorinda",
+		"author": "Ida Reale",
+		"genre": "Narrativa",
+		"year": 2021,
+		"dueBack": null,
+		"addedAt": "2026-10-30",
+		"recommended": false
+	},
+	{
+		"id": "n-04",
+		"title": "L'inverno di Aristofane",
+		"author": "Erminio Pacini",
+		"genre": "Narrativa",
+		"year": 1987,
+		"dueBack": null,
+		"addedAt": "2026-10-21",
+		"recommended": true
+	},
+	{
+		"id": "n-05",
+		"title": "Le case basse",
+		"author": "Serafina Ridolfi",
+		"genre": "Narrativa",
+		"year": 2003,
+		"dueBack": null,
+		"addedAt": "2026-11-03",
+		"recommended": false
+	},
+	{
+		"id": "n-06",
+		"title": "La promessa di Borgo Veridiana",
+		"author": "Beltramo Giannetti",
+		"genre": "Narrativa",
+		"year": 2022,
+		"dueBack": "2026-12-04",
+		"addedAt": "2026-11-18",
+		"recommended": false
+	},
+	{
+		"id": "n-07",
+		"title": "Memoria di San Basilio",
+		"author": "Letizia Bizzarri",
+		"genre": "Narrativa",
+		"year": 1995,
+		"dueBack": null,
+		"addedAt": "2026-11-12",
+		"recommended": true
+	},
+	{
+		"id": "n-08",
+		"title": "Il segreto di Castellarano",
+		"author": "Fiore Sorge",
+		"genre": "Narrativa",
+		"year": 2011,
+		"dueBack": null,
+		"addedAt": "2026-10-30",
+		"recommended": false
+	},
+	{
+		"id": "n-09",
+		"title": "Una stanza sul porto",
+		"author": "Damiana Martina",
+		"genre": "Narrativa",
+		"year": 2017,
+		"dueBack": null,
+		"addedAt": "2026-10-21",
+		"recommended": false
+	},
+	{
+		"id": "n-10",
+		"title": "Gli anni della risaia",
+		"author": "Abelardo Galeazzi",
+		"genre": "Narrativa",
+		"year": 1982,
+		"dueBack": "2026-12-19",
+		"addedAt": "2026-11-03",
+		"recommended": true
+	},
+	{
+		"id": "n-11",
+		"title": "Lettere da Grottazzolina",
+		"author": "Emma Sinopoli",
+		"genre": "Narrativa",
+		"year": 2008,
+		"dueBack": null,
+		"addedAt": "2021-02-11",
+		"recommended": false
+	},
+	{
+		"id": "n-12",
+		"title": "Il cane del farmacista",
+		"author": "Tesifonte Carbone",
+		"genre": "Narrativa",
+		"year": 2023,
+		"dueBack": null,
+		"addedAt": "2022-03-12",
+		"recommended": false
+	},
+	{
+		"id": "n-13",
+		"title": "Sette sere d'estate",
+		"author": "Quiteria Catellani",
+		"genre": "Narrativa",
+		"year": 1998,
+		"dueBack": null,
+		"addedAt": "2023-04-13",
+		"recommended": true
+	},
+	{
+		"id": "n-14",
+		"title": "La sarta di Adrione",
+		"author": "Cinzia Carè",
+		"genre": "Narrativa",
+		"year": 2016,
+		"dueBack": "2026-12-02",
+		"addedAt": "2024-05-14",
+		"recommended": false
+	},
+	{
+		"id": "n-15",
+		"title": "Il tram delle sei",
+		"author": "Anselmo Passeri",
+		"genre": "Narrativa",
+		"year": 1979,
+		"dueBack": null,
+		"addedAt": "2018-06-15",
+		"recommended": false
+	},
+	{
+		"id": "n-16",
+		"title": "Ritorno a Ionne",
+		"author": "Ermelinda Vasta",
+		"genre": "Narrativa",
+		"year": 2005,
+		"dueBack": null,
+		"addedAt": "2019-07-16",
+		"recommended": true
+	},
+	{
+		"id": "n-17",
+		"title": "Il maestro di musica",
+		"author": "Arcibaldo Villa",
+		"genre": "Narrativa",
+		"year": 1991,
+		"dueBack": null,
+		"addedAt": "2020-08-17",
+		"recommended": false
+	},
+	{
+		"id": "n-18",
+		"title": "Breve storia di un'orchestra",
+		"author": "Odorico Cucchiara",
+		"genre": "Narrativa",
+		"year": 2012,
+		"dueBack": "2026-12-15",
+		"addedAt": "2021-09-18",
+		"recommended": false
+	},
+	{
+		"id": "n-19",
+		"title": "Le ciliegie di maggio",
+		"author": "Elisea Recchia",
+		"genre": "Narrativa",
+		"year": 2024,
+		"dueBack": null,
+		"addedAt": "2022-01-10",
+		"recommended": true
+	},
+	{
+		"id": "n-20",
+		"title": "La neve sul campanile",
+		"author": "Babila Sacchetti",
+		"genre": "Narrativa",
+		"year": 1986,
+		"dueBack": null,
+		"addedAt": "2023-02-11",
+		"recommended": false
+	},
+	{
+		"id": "n-21",
+		"title": "Il quaderno blu",
+		"author": "Rosalba Fenu",
+		"genre": "Narrativa",
+		"year": 2001,
+		"dueBack": null,
+		"addedAt": "2024-03-12",
+		"recommended": false
+	},
+	{
+		"id": "n-22",
+		"title": "Dopo il temporale",
+		"author": "Vindonio Motisi",
+		"genre": "Narrativa",
+		"year": 2020,
+		"dueBack": "2026-12-09",
+		"addedAt": "2018-04-13",
+		"recommended": true
+	},
+	{
+		"id": "t-01",
+		"title": "Storia del borgo e delle sue fontane",
+		"author": "Pro Loco",
+		"genre": "Storia",
+		"year": 1993,
+		"dueBack": null,
+		"addedAt": "2019-05-14",
+		"recommended": false
+	},
+	{
+		"id": "t-02",
+		"title": "La cucina delle nonne",
+		"author": "Adelina Brusca",
+		"genre": "Cucina",
+		"year": 2010,
+		"dueBack": "2026-12-06",
+		"addedAt": "2020-06-15",
+		"recommended": false
+	},
+	{
+		"id": "t-03",
+		"title": "Erbe e fiori dei nostri colli",
+		"author": "Ettore Lanza",
+		"genre": "Natura",
+		"year": 2006,
+		"dueBack": null,
+		"addedAt": "2021-07-16",
+		"recommended": true
+	},
+	{
+		"id": "t-04",
+		"title": "I mulini del fiume",
+		"author": "Pasquale Oddo",
+		"genre": "Storia",
+		"year": 1984,
+		"dueBack": null,
+		"addedAt": "2022-08-17",
+		"recommended": false
+	},
+	{
+		"id": "t-05",
+		"title": "Fotografie di un secolo",
+		"author": "Archivio Comunale",
+		"genre": "Storia",
+		"year": 2000,
+		"dueBack": null,
+		"addedAt": "2023-09-18",
+		"recommended": false
+	},
+	{
+		"id": "t-06",
+		"title": "Il dialetto spiegato ai nipoti",
+		"author": "Gino Torrisi",
+		"genre": "Tradizioni",
+		"year": 2015,
+		"dueBack": "2026-12-11",
+		"addedAt": "2024-01-10",
+		"recommended": true
+	},
+	{
+		"id": "t-07",
+		"title": "Guida ai sentieri",
+		"author": "Teodoro Sala",
+		"genre": "Natura",
+		"year": 2021,
+		"dueBack": null,
+		"addedAt": "2018-02-11",
+		"recommended": false
+	},
+	{
+		"id": "t-08",
+		"title": "Le feste patronali",
+		"author": "Marisa Calò",
+		"genre": "Tradizioni",
+		"year": 1997,
+		"dueBack": null,
+		"addedAt": "2019-03-12",
+		"recommended": false
+	},
+	{
+		"id": "t-09",
+		"title": "Mestieri scomparsi",
+		"author": "Aldo Ferrante",
+		"genre": "Tradizioni",
+		"year": 2009,
+		"dueBack": null,
+		"addedAt": "2020-04-13",
+		"recommended": true
+	},
+	{
+		"id": "t-10",
+		"title": "Orti e stagioni",
+		"author": "Lucia Benvenuto",
+		"genre": "Natura",
+		"year": 2018,
+		"dueBack": null,
+		"addedAt": "2021-05-14",
+		"recommended": false
+	},
+	{
+		"id": "t-11",
+		"title": "Il teatro comunale 1890–1990",
+		"author": "Franca Nobile",
+		"genre": "Storia",
+		"year": 1990,
+		"dueBack": "2026-12-18",
+		"addedAt": "2022-06-15",
+		"recommended": false
+	},
+	{
+		"id": "t-12",
+		"title": "Ricette di pesce di lago",
+		"author": "Bruno Pellegatta",
+		"genre": "Cucina",
+		"year": 2013,
+		"dueBack": null,
+		"addedAt": "2023-07-16",
+		"recommended": true
+	},
+	{
+		"id": "t-13",
+		"title": "Ponti, strade e ferrovie",
+		"author": "Iginio Mastrangelo",
+		"genre": "Storia",
+		"year": 1988,
+		"dueBack": null,
+		"addedAt": "2024-08-17",
+		"recommended": false
+	},
+	{
+		"id": "t-14",
+		"title": "La scuola di una volta",
+		"author": "Teresa Lombardo",
+		"genre": "Storia",
+		"year": 2004,
+		"dueBack": null,
+		"addedAt": "2018-09-18",
+		"recommended": false
+	}
+]

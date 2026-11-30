@@ -1,0 +1,12 @@
+.svelte-kit/
+build/
+demo/build/
+node_modules/
+playwright-report/
+test-results/
+package-lock.json
+src/lib/styles/modernist.css
+.vercel/
+src/lib/server/mock/books.json
+physics/target/
+src/lib/shelf3d/flight-table.json

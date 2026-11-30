@@ -1,0 +1,227 @@
+/*
+ * Material 3 Expressive: colori dal
+ * seme #0B57D0, stesse forme arrotondate, stesso movimento a molla. I dorsi invece hanno colori da legatoria.
+ */
+:root {
+	--md-primary: #0b57d0;
+	--md-on-primary: #fff;
+	--md-secondary-container: #c2e7ff;
+	--md-on-secondary-container: #001d35;
+	--md-surface: #f8fafd;
+	--md-on-surface: #1f1f1f;
+	--md-on-surface-variant: #444746;
+	--md-surface-container-lowest: #fff;
+	--md-surface-container-low: #f3f6fc;
+	--md-surface-container: #f0f4f9;
+	--md-surface-container-high: #e9eef6;
+	--md-surface-container-highest: #dde3ea;
+	--md-outline: #747775;
+	--md-outline-variant: #c4c7c5;
+
+	/*
+	 * Le tele dei dorsi: colori veri da legatoria, smorzati perché stiano bene accanto all'interfaccia.
+	 * Titoli in avorio sulle tele scure, in inchiostro su quelle chiare; filetti e segnalibri oro, blu o mattone.
+	 */
+	--spine-navy: #1e3a5f;
+	--spine-bottle: #1f4d3a;
+	--spine-burgundy: #5e1f2b;
+	--spine-brick: #9a3b26;
+	--spine-slate: #4e5d6c;
+	--spine-charcoal: #2a2a2a;
+	--spine-mustard: #c79a2e;
+	--spine-sage: #a8bca1;
+	--spine-paper: #cfdde8;
+	--spine-ivory: #efe8d8;
+	--spine-ink: #1f1f1f;
+	--spine-light-ink: #f3eee2;
+	--spine-gold: #c9a55a;
+	--md-shape-s: 12px;
+	--md-shape-m: 20px;
+	--md-shape-l: 28px;
+	--md-shape-full: 999px;
+	--md-elevation-2: 0 1px 2px rgb(0 0 0 / 30%), 0 2px 6px 2px rgb(0 0 0 / 15%);
+
+	/* Le molle di Motion.kt: "spatial" con appena un accenno di rimbalzo, "effects" senza. */
+	--md-spring-spatial: linear(0, 0.2 6%, 0.55 14%, 0.8 23%, 0.93 32%, 1 42%, 1.012 52%, 1.006 68%, 1);
+	--md-ease-effects: cubic-bezier(0.2, 0, 0, 1);
+	--md-duration-spatial: 700ms;
+	--md-duration-effects: 500ms;
+	--md-duration-state: 150ms;
+	--md-font: 'Roboto Flex Variable', system-ui, sans-serif;
+
+	/* Sito pubblico: dimensione del testo che cresce sugli schermi grandi, larghezza dello scaffale. */
+	--ui-scale: 1;
+	--shelf-width: 95%;
+
+	/* Ai lati lo scaffale sfuma: il 2%, come EDGE_FADE in motion/view-switch.ts. */
+	--shelf-fade: linear-gradient(90deg, transparent 0, #000 2%, #000 98%, transparent 100%);
+
+	/* La scala dei dorsi: sono misurati tutti in questa unità. La legge anche il volo tra le due viste. */
+	--shelf-em: clamp(7px, calc((100svh - 470px) / 30), 13px);
+
+	/* La mano compare solo sui libri: aperta li può prendere, chiusa li tiene. Altrove il cursore è quello di chi usa. */
+	--cursor-grab:
+		url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 24 24'%3E%3Cpath d='M12.8 23q-2.05 0-3.85-.937T6 19.45l-4.425-6.5q-.175-.25-.137-.537t.237-.488q.5-.525 1.238-.6t1.337.35l2.75 1.9V4q0-.425.288-.712T8 3t.713.288T9 4v8h2V2q0-.425.288-.712T12 1t.713.288T13 2v10h2V3q0-.425.288-.712T16 2t.713.288T17 3v9h2V5q0-.425.288-.712T20 4t.713.288T21 5v9.8q0 3.425-2.387 5.813T12.8 23' fill='white' stroke='%231f1f1f' stroke-width='1.5' stroke-linejoin='round' paint-order='stroke'/%3E%3C/svg%3E")
+			16 16,
+		grab;
+	--cursor-grabbing:
+		url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 24 24'%3E%3Cpath d='M6.2 13.4V11a1.6 1.6 0 0 1 2.6-1.25V8.6a1.6 1.6 0 0 1 3.1-.5 1.6 1.6 0 0 1 3 .2 1.6 1.6 0 0 1 2.9.95 1.6 1.6 0 0 1 2 1.55V15q0 3.2-2.1 5.4T12.6 22.6q-2 0-3.6-1t-2.6-2.6l-1.6-2.9a1.5 1.5 0 0 1 .5-2z' fill='white' stroke='%231f1f1f' stroke-width='1.5' stroke-linejoin='round' paint-order='stroke'/%3E%3Cpath d='M8.8 10v3M11.9 9v4M14.9 9v4' fill='none' stroke='%231f1f1f' stroke-width='1' stroke-linecap='round'/%3E%3C/svg%3E")
+			16 18,
+		grabbing;
+
+	color-scheme: light;
+}
+
+@media (width <= 900px) {
+	:root {
+		--shelf-width: calc(100% - 24px);
+	}
+}
+
+/* In tutto il sito il testo non si seleziona; i campi sono l'eccezione, qui sotto. */
+body {
+	margin: 0;
+	user-select: none;
+	font-family: var(--md-font);
+	color: var(--md-on-surface);
+	background: var(--md-surface);
+	-webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+textarea {
+	font: inherit;
+	color: inherit;
+}
+
+a {
+	color: var(--md-primary);
+}
+
+:focus-visible {
+	outline: 2px solid var(--md-primary);
+	outline-offset: 2px;
+}
+
+/* Nei campi si scrive e si seleziona sempre, anche dove l'interfaccia blocca la selezione. */
+input,
+textarea {
+	user-select: text;
+}
+
+.sr-only {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	margin: 0;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+/* Barre di scorrimento come nelle app web di Google: sottili, senza frecce, cursore arrotondato. */
+* {
+	scrollbar-width: thin;
+	scrollbar-color: var(--md-outline-variant) transparent;
+}
+
+:hover {
+	scrollbar-color: var(--md-outline) transparent;
+}
+
+::-webkit-scrollbar {
+	width: 12px;
+	height: 12px;
+}
+
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+	background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+	border: 3px solid transparent;
+	border-radius: var(--md-shape-full);
+	background: var(--md-outline-variant) content-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+	background-color: var(--md-outline);
+}
+
+::-webkit-scrollbar-button {
+	display: none;
+}
+
+/* Pulsanti Material: il passaggio e la pressione sono un velo del colore del testo. */
+.icon-btn::before {
+	position: absolute;
+	inset: 0;
+	content: '';
+	background: currentcolor;
+	opacity: 0;
+	transition: opacity var(--md-duration-state) var(--md-ease-effects);
+}
+
+.icon-btn:hover::before {
+	opacity: 0.08;
+}
+
+.icon-btn:active::before {
+	opacity: 0.12;
+}
+
+.icon-btn svg {
+	flex: none;
+	width: 20px;
+	height: 20px;
+}
+
+/* Pulsante a icona: un cerchio da 48 px, quanto un dito. */
+.icon-btn {
+	position: relative;
+	display: inline-grid;
+	flex: none;
+	place-items: center;
+	width: 48px;
+	height: 48px;
+	padding: 0;
+	overflow: hidden;
+	border: 0;
+	border-radius: var(--md-shape-full);
+	color: var(--md-on-surface-variant);
+	text-decoration: none;
+	background: transparent;
+	cursor: pointer;
+}
+
+/*
+ * Entrata dal basso e in dissolvenza, come nell'app: un'animazione CSS, quindi parte già al primo caricamento.
+ * Applica solo il punto di partenza durante l'attesa e poi sparisce: nessun livello resta bloccato.
+ */
+.enter {
+	animation: md-enter var(--md-duration-spatial) var(--md-spring-spatial) backwards;
+	animation-delay: calc(var(--i, 0) * 70ms);
+}
+
+@keyframes md-enter {
+	from {
+		opacity: 0;
+		transform: translateY(24px);
+	}
+}
+
+/* Telefono in piedi: c'è altezza in abbondanza, i dorsi crescono e i titoli si leggono. */
+@media (width <= 560px) and (height >= 700px) {
+	:root {
+		--shelf-em: clamp(11px, calc((100svh - 432px) / 30), 16px);
+	}
+}
+
+/* Telefono in orizzontale: tutta l'altezza ai libri. */
+@media (height <= 500px) {
+	:root {
+		--shelf-em: clamp(4.5px, calc((100svh - 190px) / 30), 13px);
+	}
+}

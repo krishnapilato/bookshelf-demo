@@ -1,0 +1,52 @@
+import * as v from 'valibot';
+import { ALL, FILTER_KEYS, FILTERS, noFilters, type FilterKey, type Filters } from './filters.ts';
+import { genreName } from './types.ts';
+
+/** Come si guardano i libri: lo scaffale (di partenza) o l'elenco. */
+type View = 'shelf' | 'list';
+
+/** Ricerca, filtri e vista: vivono nell'URL, così ogni scaffale si può condividere con un link. */
+export interface Criteria {
+	query: string;
+	filters: Filters;
+	view: View;
+}
+
+const VIEW_PARAM = 'vista';
+const LIST_VALUE = 'elenco';
+
+const MAX_QUERY_LENGTH = 80;
+
+const PARAMS: Record<FilterKey, string> = {
+	genre: 'genere',
+	letter: 'lettera',
+	period: 'anno'
+};
+
+/** Legge l'URL accettando solo valori previsti: tutto il resto viene ignorato, non rifiutato. */
+export function readCriteria(params: URLSearchParams): Criteria {
+	const query = (params.get('q') ?? '')
+		.replace(/\p{Cc}/gu, ' ')
+		.trim()
+		.slice(0, MAX_QUERY_LENGTH);
+	const filters = noFilters();
+	for (const key of FILTER_KEYS) {
+		const value = params.get(PARAMS[key]);
+		// Il genere può essere qualsiasi nome valido: l'elenco cresce con il catalogo.
+		const valid = key === 'genre' ? v.is(genreName, value) : FILTERS[key].options.includes(value ?? '');
+		if (value && valid) filters[key] = value;
+	}
+	return { query, filters, view: params.get(VIEW_PARAM) === LIST_VALUE ? 'list' : 'shelf' };
+}
+
+export function writeCriteria({ query, filters, view }: Criteria): URLSearchParams {
+	const params = new URLSearchParams();
+	if (query) params.set('q', query);
+	for (const key of FILTER_KEYS) if (filters[key] !== ALL) params.set(PARAMS[key], filters[key]);
+	if (view === 'list') params.set(VIEW_PARAM, LIST_VALUE);
+	return params;
+}
+
+export function hasCriteria({ query, filters }: Pick<Criteria, 'query' | 'filters'>): boolean {
+	return query !== '' || FILTER_KEYS.some((key) => filters[key] !== ALL);
+}
