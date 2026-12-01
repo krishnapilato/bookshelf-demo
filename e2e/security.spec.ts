@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { bookDialog, ORIGIN, spine } from './helpers.ts';
 
 test('every page is served with a strict Content Security Policy', async ({ request }) => {
-	for (const path of ['/', '/?vista=elenco']) {
+	for (const path of ['/', '/?view=list']) {
 		const csp = (await request.get(path)).headers()['content-security-policy'] ?? '';
 		expect(csp, path).toContain("default-src 'none'");
 		expect(csp, path).toContain("frame-ancestors 'none'");
@@ -28,11 +28,11 @@ test('a full visit triggers no CSP violation, no third-party request and no cook
 	});
 
 	await page.goto('/');
-	await page.getByRole('searchbox').fill('stanza sul porto');
-	await spine(page, 'Una stanza sul porto').click();
+	await page.getByRole('searchbox').fill('room above the harbour');
+	await spine(page, 'A Room above the Harbour').click();
 	await expect(bookDialog(page)).toBeVisible();
 	await page.waitForTimeout(1500);
-	await page.goto('/?vista=elenco');
+	await page.goto('/?view=list');
 
 	expect(violations).toStrictEqual([]);
 	expect(foreignRequests).toStrictEqual([]);
@@ -60,7 +60,7 @@ test('there is nowhere to reserve: the old pages are gone', async ({ page, reque
 		expect((await request.get(path)).status(), path).toBe(404);
 	}
 	await page.goto('/');
-	await expect(page.getByText(/prenot|privacy/i)).toHaveCount(0);
+	await expect(page.getByText(/reserv|privacy/i)).toHaveCount(0);
 });
 
 const HOSTILE = [
@@ -92,7 +92,7 @@ test('whatever arrives from the address or the field stays text: nothing runs, n
 	const owned = () => page.evaluate(() => 'owned' in window || document.querySelector('main img') !== null);
 	for (const value of HOSTILE) {
 		const sent = encodeURIComponent(value);
-		await page.goto(`/?q=${sent}&genere=${sent}&lettera=${sent}&anno=${sent}&vista=elenco&${sent}=1`);
+		await page.goto(`/?q=${sent}&genre=${sent}&letter=${sent}&year=${sent}&view=list&${sent}=1`);
 		await expect(page.getByRole('searchbox')).toHaveValue(value.slice(0, 80));
 		expect(await owned(), value).toBe(false);
 	}

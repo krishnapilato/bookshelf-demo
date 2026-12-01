@@ -20,6 +20,7 @@
 		type FilterKey,
 		type Filters
 	} from '#lib/catalog/filters.ts';
+	import { TEXT } from '#lib/text.ts';
 	import FilterOption from './FilterOption.svelte';
 	import { genreFamilies } from '#lib/catalog/genres.ts';
 
@@ -55,8 +56,8 @@
 
 	const families = $derived(genreFamilies(genres));
 	const active = $derived(activeFilterLabels(filters));
-	/** Per chi usa un lettore di schermo: quali filtri sono attivi. A vista c'è sempre e solo "Filtri". */
-	const label = $derived(active.length === 0 ? 'nessuno attivo' : active.join(' · '));
+	/** Per chi usa un lettore di schermo: quali filtri sono attivi. A vista c'è sempre e solo il nome del menu. */
+	const label = $derived(active.length === 0 ? TEXT.filters.none : active.join(' · '));
 	const menuHeight = $derived.by(() => {
 		if (!openKey) return 18 + FILTER_KEYS.length * FILTER_ROW_HEIGHT + (active.length > 0 ? 56 : 0);
 		if (shownKey === 'letter') return 72 + ROW_HEIGHT + LETTER_GRID_HEIGHT;
@@ -123,11 +124,11 @@
 		onclick={() => void toggle()}
 		aria-haspopup="menu"
 		aria-expanded={open}
-		aria-label="Filtri: {label}"
+		aria-label="{TEXT.filters.name}: {label}"
 	>
 		<!-- L'icona compare sul telefono, dove i comandi stanno sotto il campo. -->
 		<Tune class="trigger-icon" aria-hidden="true" />
-		<span class="trigger-label">Filtri</span>
+		<span class="trigger-label">{TEXT.filters.name}</span>
 		{#if active.length > 0}<span class="badge" aria-hidden="true">{active.length}</span>{/if}
 		<span class="chevron" class:flipped={open}>
 			{#if opensBeside}
@@ -143,7 +144,7 @@
 		class:open
 		class:below={!opensBeside}
 		role="menu"
-		aria-label="Filtri"
+		aria-label={TEXT.filters.name}
 		style:height="{menuHeight}px"
 		style:--family-height="{FAMILY_HEIGHT}px"
 		inert={!open}
@@ -174,7 +175,7 @@
 							apply(noFilters());
 						}}
 					>
-						Azzera filtri
+						{TEXT.filters.reset}
 					</button>
 				{/if}
 			</span>
@@ -192,7 +193,7 @@
 				</button>
 				{#if shownKey === 'letter'}
 					<FilterOption
-						option="Tutte le lettere"
+						option={TEXT.filters.allLetters}
 						selected={filters.letter === ALL}
 						onchoose={() => {
 							apply({ ...filters, letter: ALL });
@@ -204,7 +205,7 @@
 								type="button"
 								role="menuitemradio"
 								aria-checked={filters.letter === letter}
-								aria-label="Autori con il cognome in {letter}"
+								aria-label={TEXT.filters.surnamesIn(letter)}
 								class="letter"
 								class:selected={filters.letter === letter}
 								disabled={!letters.includes(letter)}
@@ -333,7 +334,8 @@
 		max-height: calc(100svh - 96px);
 		overflow: clip;
 		border-radius: var(--md-shape-m);
-		background: var(--md-surface-container);
+		background: var(--glass);
+		backdrop-filter: blur(20px) saturate(1.5);
 		box-shadow: var(--md-elevation-2);
 		visibility: hidden;
 		opacity: 0;

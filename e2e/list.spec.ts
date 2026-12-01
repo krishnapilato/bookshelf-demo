@@ -1,28 +1,28 @@
 import { expect, test, type Page } from '@playwright/test';
 import { OPENING_BOOKS, PAGE_SIZE, shelf } from './helpers.ts';
 
-const list = (page: Page) => page.getByRole('region', { name: 'Elenco' });
+const list = (page: Page) => page.getByRole('region', { name: 'List' });
 const rows = (page: Page) => list(page).getByRole('listitem');
 
 test('the switch next to the filters turns the shelf into a list and back', async ({ page }) => {
 	await page.goto('/');
-	await page.getByRole('link', { name: 'Mostra come elenco' }).click();
-	await expect(page).toHaveURL(/vista=elenco/);
+	await page.getByRole('link', { name: 'Show as a list' }).click();
+	await expect(page).toHaveURL(/view=list/);
 	await expect(rows(page)).toHaveCount(OPENING_BOOKS);
 	await expect(shelf(page)).toHaveCount(0);
 
-	await page.getByRole('link', { name: 'Mostra lo scaffale' }).click();
+	await page.getByRole('link', { name: 'Show the shelf' }).click();
 	await expect(shelf(page)).toBeVisible();
-	await expect(page).not.toHaveURL(/vista/);
+	await expect(page).not.toHaveURL(/view/);
 });
 
 test('searching keeps the list, and scrolling it loads the next books', async ({ page }) => {
-	await page.goto('/?vista=elenco');
+	await page.goto('/?view=list');
 	// Il campo risponde solo a pagina pronta: si riprova finché la ricerca arriva nell'URL.
 	await expect(async () => {
 		await page.getByRole('searchbox').fill('');
-		await page.getByRole('searchbox').fill('mulino');
-		await expect(page).toHaveURL(/q=mulino&vista=elenco/, { timeout: 2000 });
+		await page.getByRole('searchbox').fill('river');
+		await expect(page).toHaveURL(/q=river&view=list/, { timeout: 2000 });
 	}).toPass();
 	await expect(rows(page)).toHaveCount(PAGE_SIZE);
 	await list(page)
@@ -34,10 +34,10 @@ test('searching keeps the list, and scrolling it loads the next books', async ({
 });
 
 test('a row says title and author, and only that: nothing opens', async ({ page }) => {
-	await page.goto(`/?q=${encodeURIComponent('Il giardino di Putignano')}&vista=elenco`);
+	await page.goto(`/?q=${encodeURIComponent('The Garden at Fernhollow')}&view=list`);
 	const row = rows(page).first();
-	await expect(row).toContainText('Il giardino di Putignano');
-	await expect(row).toContainText('Vitalico Annunziata');
+	await expect(row).toContainText('The Garden at Fernhollow');
+	await expect(row).toContainText('Vivienne Ashcombe');
 	await expect(list(page).getByRole('button')).toHaveCount(0);
 	await expect(list(page).getByRole('link')).toHaveCount(0);
 	// Anche a pagina pronta: il cambio di vista animato risponde solo allora.
@@ -48,7 +48,7 @@ test('a row says title and author, and only that: nothing opens', async ({ page 
 });
 
 test('the list scrolls from the keyboard', async ({ page }) => {
-	await page.goto('/?vista=elenco');
+	await page.goto('/?view=list');
 	const scroller = list(page).locator('.scroller');
 	await scroller.focus();
 	await expect(scroller).toBeFocused();
@@ -74,8 +74,8 @@ test('the books fly between shelf and list: the plank stays still, and every row
 		};
 		watch();
 	});
-	await page.getByRole('link', { name: 'Mostra come elenco' }).click();
-	await expect(page).toHaveURL(/vista=elenco/);
+	await page.getByRole('link', { name: 'Show as a list' }).click();
+	await expect(page).toHaveURL(/view=list/);
 	await expect(page.locator('canvas.stage')).toBeHidden({ timeout: 20_000 });
 	expect(await page.evaluate(() => document.body.dataset['spill']), 'nessuna barra di scorrimento').toBe('0');
 	await expect(rows(page).first()).toBeVisible();
@@ -94,7 +94,7 @@ test('the books fly between shelf and list: the plank stays still, and every row
 		};
 		watch();
 	});
-	await page.getByRole('link', { name: 'Mostra lo scaffale' }).click();
+	await page.getByRole('link', { name: 'Show the shelf' }).click();
 	await expect(page.locator('.books.in-3d')).toBeVisible({ timeout: 20_000 });
 	await expect(page.locator('canvas.stage')).toBeHidden({ timeout: 20_000 });
 	expect(await page.evaluate(() => document.body.dataset['tops']?.split(',').length)).toBe(1);
@@ -104,9 +104,9 @@ test('a second click while the books are flying is not lost', async ({ page }) =
 	test.slow();
 	await page.goto('/');
 	await expect(page.locator('.books.in-3d')).toBeVisible({ timeout: 20_000 });
-	await page.getByRole('link', { name: 'Mostra come elenco' }).click();
+	await page.getByRole('link', { name: 'Show as a list' }).click();
 	await page.waitForTimeout(700);
-	await page.getByRole('link', { name: /^Mostra/ }).click();
+	await page.getByRole('link', { name: /^Show/ }).click();
 	await expect(shelf(page)).toBeVisible({ timeout: 25_000 });
-	await expect(page).not.toHaveURL(/vista/, { timeout: 25_000 });
+	await expect(page).not.toHaveURL(/view/, { timeout: 25_000 });
 });

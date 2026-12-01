@@ -26,6 +26,10 @@ BOOK_DEPTH = 0.7
 BOARD = 0.012
 OVERHANG = 0.014
 SPINE_BULGE = 0.016
+# Il dorso è una lastra sottile e curva, staccata dalle pagine; anche il blocco è tondo, dietro quanto incavato davanti.
+SPINE_BOARD = 0.0055
+BLOCK_BACK = 0.033
+BLOCK_ROUND = 0.017
 SPINE_SEGMENTS = 8 if "--shelf" in sys.argv else 24
 CORNER = 0.011
 WARP = 0.0022
@@ -93,8 +97,14 @@ def spine(cover, label):
     x, y, z = (-half, half), (0.0, BOARD), (0.0, 1.0)
     bm = box_mesh(x, y, z, cuts_x=SPINE_SEGMENTS)
     for v in bm.verts:
+        round_ = 1 - (v.co.x / half) ** 2
         if v.co.y < BOARD / 2:
-            v.co.y -= SPINE_BULGE * (1 - (v.co.x / half) ** 2)
+            v.co.y -= SPINE_BULGE * round_
+        else:
+            # Dentro segue la stessa curva: agli spigoli è il cartone dei piatti, al centro la sola lastra.
+            edge = min(1.0, max(0.0, (abs(v.co.x / half) - 0.7) / 0.13))
+            edge = edge * edge * (3 - 2 * edge)
+            v.co.y = SPINE_BOARD + (BOARD - SPINE_BOARD) * edge - SPINE_BULGE * round_
     bm.normal_update()
     for face in bm.faces:
         face.material_index = 1 if face.normal.y < -0.5 else 0
@@ -126,7 +136,8 @@ def board(side, cover, printed):
     half = SPINE_THICKNESS / 2
     bm = bmesh.new()
     # La cerniera: tela che scende nel canale e risale sul cartone.
-    channel = [(BOARD, 0), (0.02, 0), (0.028, -0.0016), (0.034, -0.0042), (0.041, -0.005),
+    # Comincia un poco dentro la spalla del dorso: tra i due non si vede attraverso.
+    channel = [(BOARD - 0.007, 0), (0.02, 0), (0.028, -0.0016), (0.034, -0.0042), (0.041, -0.005),
                (0.048, -0.0042), (0.056, -0.0012), (0.063, 0)]
     rings = []
     for depth, recess in channel:
@@ -201,11 +212,12 @@ def page_block(pages):
         fold = 0.0013 * abs(math.sin(math.pi * signatures * t)) ** 1.6
         uneven = 0.0005 * math.sin(i * 12.9898) * math.sin(i * 4.1414)
         fore = BOOK_DEPTH - OVERHANG - 0.010 * math.sin(t * math.pi) - fold - uneven
+        back = BLOCK_BACK - BLOCK_ROUND * (1 - (x / half) ** 2)
         bottom = OVERHANG + 0.6 * fold + 0.5 * uneven
         top = 1 - OVERHANG - fold + 0.4 * uneven
         rings.append([bm.verts.new(p) for p in [
-            (x, 0.033, bottom), (x, fore, bottom),
-            (x, fore, top), (x, 0.033, top)]])
+            (x, back, bottom), (x, fore, bottom),
+            (x, fore, top), (x, back, top)]])
     bm.faces.new(tuple(reversed(rings[0])))
     bm.faces.new(rings[-1])
     for a, b in zip(rings, rings[1:]):
@@ -225,7 +237,7 @@ def headbands(cover, pages):
         rings = []
         for i in range(29):
             x = -half + 2 * half * i / 28
-            depth = 0.028 - 0.008 * (1 - (x / half) ** 2)
+            depth = BLOCK_BACK - 0.004 - BLOCK_ROUND * (1 - (x / half) ** 2)
             rings.append([bm.verts.new((x, depth + 0.004 * math.cos(j * math.tau / 8),
                                        z + 0.004 * math.sin(j * math.tau / 8))) for j in range(8)])
         bm.faces.new(tuple(reversed(rings[0])))
@@ -250,7 +262,7 @@ def shade(co, normal, kind):
     if kind == "Pages":
         # Vicino ai piatti e alla cucitura entra meno luce.
         light -= 0.10 * max(0.0, 1 - (half - BOARD - abs(x)) / 0.012)
-        light -= 0.12 * max(0.0, 1 - (y - 0.033) / 0.05)
+        light -= 0.12 * max(0.0, min(1.0, 1 - (y - 0.033) / 0.05))
     elif kind == "Endpaper":
         light -= 0.16 * max(0.0, 1 - (y - 0.026) / 0.05)
     else:

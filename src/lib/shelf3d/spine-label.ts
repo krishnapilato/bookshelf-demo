@@ -1,13 +1,58 @@
 import { AUTHOR_SPACE } from '#lib/catalog/spine-author.ts';
 import type { Spine } from '#lib/catalog/spine.ts';
 import type { Book } from '#lib/catalog/types.ts';
+import { LIBRARY } from '#lib/text.ts';
 import { age, seeded } from './wear.ts';
 
-/** Risoluzione della texture: pixel per em del design (un dorso è alto 30em). */
+/** Risoluzione della texture: pixel per em del design (un dorso è alto 30em). Sullo scaffale ne bastano meno. */
 const PX_PER_EM = 36;
+export const SHELF_PX_PER_EM = 30;
 const FONT = '"Roboto Flex Variable", system-ui, sans-serif';
 
 type Measure = (text: string) => number;
+
+/**
+ * La stampa che si vede, o il suo rilievo: nel rosso quanto è alta la superficie, nel verde quanto è opaca, nel blu
+ * quanto è metallo. Stessa impaginazione, quindi combaciano.
+ */
+export type Look = 'print' | 'relief';
+
+interface Inks {
+	ink: string;
+	accent: string | CanvasGradient;
+}
+
+/** La carta plastificata è appena irregolare; l'inchiostro ci affonda di un soffio, la lamina di più, e brilla. */
+const PRESSED = 'rgb(100 142 0)';
+const PRESSED_FOIL = 'rgb(84 82 150)';
+const isGold = (accent: string): boolean => accent === 'var(--spine-gold)';
+
+/** Un riquadro di grana da ripetere, e qualche alone largo dove le mani hanno lucidato la carta. */
+function drawRelief(ctx: CanvasRenderingContext2D, across: number, along: number, seed: string): void {
+	const random = seeded(`${seed}-grana`);
+	const tile = document.createElement('canvas');
+	tile.width = tile.height = 96;
+	const dots = tile.getContext('2d');
+	if (!dots) return;
+	dots.fillStyle = 'rgb(128 152 0)';
+	dots.fillRect(0, 0, 96, 96);
+	for (let i = 0; i < 2600; i++) {
+		const height = Math.round(100 + random() * 56);
+		dots.fillStyle = `rgb(${String(height)} ${String(Math.round(144 + random() * 18))} 0)`;
+		const size = 1 + random() * 1.6;
+		dots.fillRect(random() * 96, random() * 96, size, size);
+	}
+	ctx.fillStyle = ctx.createPattern(tile, 'repeat') ?? 'rgb(128 152 0)';
+	ctx.fillRect(0, 0, across, along);
+	for (let i = 0; i < 7; i++) {
+		const [x, y, r] = [random() * across, random() * along, (0.12 + random() * 0.22) * along];
+		const alone = ctx.createRadialGradient(x, y, 0, x, y, r);
+		alone.addColorStop(0, 'rgb(128 112 0 / 32%)');
+		alone.addColorStop(1, 'rgb(128 112 0 / 0%)');
+		ctx.fillStyle = alone;
+		ctx.fillRect(0, 0, across, along);
+	}
+}
 
 /** Tronca con "…" finché il testo non sta in `maxWidth`. */
 export function fitText(text: string, maxWidth: number, measure: Measure): string {
@@ -42,8 +87,12 @@ export function cssColor(value: string): string {
  * Disegna la faccia del dorso con la stessa impaginazione di Book.svelte:
  * fascia, titolo (1–2 righe), autore in maiuscolo e filetto, tutto ruotato lungo il dorso.
  */
-export function drawSpineLabel(book: Book, spine: Spine): HTMLCanvasElement {
-	const em = PX_PER_EM;
+export function drawSpineLabel(
+	book: Book,
+	spine: Spine,
+	em = PX_PER_EM,
+	look: Look = 'print'
+): HTMLCanvasElement {
 	const across = Math.round(spine.width * em);
 	const along = Math.round(spine.height * em);
 	const canvas = document.createElement('canvas');
@@ -52,24 +101,15 @@ export function drawSpineLabel(book: Book, spine: Spine): HTMLCanvasElement {
 	const ctx = canvas.getContext('2d');
 	if (!ctx) return canvas;
 
-	ctx.fillStyle = cssColor(spine.background);
-	ctx.fillRect(0, 0, across, along);
-	const cloth = ctx.createLinearGradient(0, 0, across, 0);
-	cloth.addColorStop(0, 'rgb(0 0 0 / 12%)');
-	cloth.addColorStop(0.12, 'rgb(255 255 255 / 9%)');
-	cloth.addColorStop(0.38, 'rgb(255 255 255 / 0%)');
-	cloth.addColorStop(1, 'rgb(0 0 0 / 12%)');
-	ctx.fillStyle = cloth;
-	ctx.fillRect(0, 0, across, along);
-	drawFibres(ctx, across, along, book.id);
+	if (look === 'relief') drawRelief(ctx, across, along, book.id);
+	else drawCloth(ctx, across, along, spine, book.id);
 
 	// Da qui l'asse x corre lungo il dorso dal basso verso l'alto, l'asse y lo attraversa.
 	ctx.translate(0, along);
 	ctx.rotate(-Math.PI / 2);
 	const middle = across / 2;
 	const gap = 0.9 * em;
-	const accent = spine.accent === 'var(--spine-gold)' ? goldFoil(ctx, across) : cssColor(spine.accent);
-	const ink = cssColor(spine.foreground);
+	const { ink, accent } = inksFor(spine, look, () => goldFoil(ctx, across));
 
 	const ruleWidth = 0.18 * em;
 	const ruleX = along - 1.2 * em - ruleWidth;
@@ -101,15 +141,42 @@ export function drawSpineLabel(book: Book, spine: Spine): HTMLCanvasElement {
 	drawLines(ctx, authorLines, authorX, middle, 1.12 * authorSize);
 
 	const titleX = bandWidth + gap + spine.titleIndent * em;
-	const title = fitTitle(book.title, spine, authorX - gap - titleX, across, (size) => {
+	const title = fitTitle(book.title, spine, authorX - gap - titleX, across, em, (size) => {
 		setFont(600, size, -0.01);
 		return measure;
 	});
 	setFont(600, title.size, -0.01);
 	drawLines(ctx, title.lines, titleX, middle, 1.04 * title.size);
 	ctx.setTransform(1, 0, 0, 1, 0, 0);
-	drawWear(ctx, across, along, book);
+	if (look === 'print') drawWear(ctx, across, along, book);
 	return canvas;
+}
+
+function drawCloth(
+	ctx: CanvasRenderingContext2D,
+	across: number,
+	along: number,
+	spine: Spine,
+	seed: string
+): void {
+	ctx.fillStyle = cssColor(spine.background);
+	ctx.fillRect(0, 0, across, along);
+	const cloth = ctx.createLinearGradient(0, 0, across, 0);
+	cloth.addColorStop(0, 'rgb(0 0 0 / 12%)');
+	cloth.addColorStop(0.12, 'rgb(255 255 255 / 9%)');
+	cloth.addColorStop(0.38, 'rgb(255 255 255 / 0%)');
+	cloth.addColorStop(1, 'rgb(0 0 0 / 12%)');
+	ctx.fillStyle = cloth;
+	ctx.fillRect(0, 0, across, along);
+	drawFibres(ctx, across, along, seed);
+}
+
+function inksFor(spine: Spine, look: Look, foil: () => CanvasGradient): Inks {
+	if (look === 'relief') return { ink: PRESSED, accent: isGold(spine.accent) ? PRESSED_FOIL : PRESSED };
+	return {
+		ink: cssColor(spine.foreground),
+		accent: isGold(spine.accent) ? foil() : cssColor(spine.accent)
+	};
 }
 
 /** Righe di testo centrate tra loro attraverso il dorso. */
@@ -134,13 +201,14 @@ function fitTitle(
 	spine: Spine,
 	space: number,
 	across: number,
+	em: number,
 	measureAt: (size: number) => Measure
 ): { lines: string[]; size: number } {
-	let size = spine.titleSize * PX_PER_EM;
+	let size = spine.titleSize * em;
 	let lines = wrapText(text, space, spine.titleLines, measureAt(size));
-	while (lines.some((line) => line.endsWith('…')) && size > MIN_TITLE * PX_PER_EM) {
+	while (lines.some((line) => line.endsWith('…')) && size > MIN_TITLE * em) {
 		size *= 0.95;
-		const rows = Math.max(1, Math.floor((across - 0.5 * PX_PER_EM) / (1.04 * size)));
+		const rows = Math.max(1, Math.floor((across - 0.5 * em) / (1.04 * size)));
 		lines = wrapText(text, space, rows, measureAt(size));
 	}
 	return { lines, size };
@@ -219,23 +287,55 @@ export function drawPageEdges(): HTMLCanvasElement {
 	return canvas;
 }
 
-/** Due piatti in un atlas: il retro a sinistra, la copertina a destra (con il dorso alla sua sinistra, come si legge); nessuna immagine remota o texture 4K per libro. */
-export function drawCoverPrint(book: Book, spine: Spine): HTMLCanvasElement {
+function drawBoard(
+	ctx: CanvasRenderingContext2D,
+	{ width, height }: HTMLCanvasElement,
+	spine: Spine,
+	look: Look,
+	seed: string
+): void {
+	if (look === 'relief') {
+		drawRelief(ctx, width, height, seed);
+		return;
+	}
+	ctx.fillStyle = cssColor(spine.background);
+	ctx.fillRect(0, 0, width, height);
+	drawFibres(ctx, width, height, seed);
+}
+
+/** Angoli e spigoli schiariti dall'uso, come sul dorso. */
+function drawWornCorners(ctx: CanvasRenderingContext2D, year: number | null): void {
+	const worn = 0.1 + 0.6 * age(year);
+	for (const [x, y] of [
+		[256, 0],
+		[512, 0],
+		[256, 384],
+		[512, 384],
+		[0, 0],
+		[0, 384]
+	] as const) {
+		const corner = ctx.createRadialGradient(x, y, 0, x, y, 26);
+		corner.addColorStop(0, `rgb(255 250 240 / ${String(34 * worn)}%)`);
+		corner.addColorStop(1, 'rgb(255 250 240 / 0%)');
+		ctx.fillStyle = corner;
+		ctx.fillRect(x - 26, y - 26, 52, 52);
+	}
+}
+
+/** Due piatti in un atlas: il retro a sinistra, la copertina a destra (con il dorso alla sua sinistra, come si legge). */
+export function drawCoverPrint(book: Book, spine: Spine, scale = 4, look: Look = 'print'): HTMLCanvasElement {
 	const canvas = document.createElement('canvas');
-	canvas.width = 2048;
-	canvas.height = 1536;
+	canvas.width = 512 * scale;
+	canvas.height = 384 * scale;
 	const ctx = canvas.getContext('2d');
 	if (!ctx) return canvas;
-	ctx.fillStyle = cssColor(spine.background);
-	ctx.fillRect(0, 0, 2048, 1536);
-	drawFibres(ctx, 2048, 1536, book.id);
+	drawBoard(ctx, canvas, spine, look, book.id);
 	// Si disegna a un quarto della misura e si ingrandisce: i caratteri restano nitidi anche da vicino.
-	ctx.scale(4, 4);
-	const ink = cssColor(spine.foreground);
-	const accent = cssColor(spine.accent);
+	ctx.scale(scale, scale);
+	const { ink, accent } = inksFor(spine, look, () => goldFoil(ctx, 256));
 	for (const offset of [0, 256]) {
 		ctx.strokeStyle = accent;
-		ctx.globalAlpha = 0.55;
+		ctx.globalAlpha = 1;
 		ctx.lineWidth = 0.8;
 		ctx.strokeRect(offset + 21, 24, 214, 336);
 		ctx.strokeRect(offset + 25, 28, 206, 328);
@@ -258,28 +358,12 @@ export function drawCoverPrint(book: Book, spine: Spine): HTMLCanvasElement {
 	// Il retro resta sobrio: nessuna sinossi o casa editrice inventata.
 	ctx.font = `500 13px ${FONT}`;
 	ctx.fillStyle = ink;
-	ctx.fillText('BIBLIOTECA', 128, 168);
-	ctx.font = `400 11px ${FONT}`;
-	ctx.fillText('DORSO', 128, 188);
+	const library = wrapText(LIBRARY.toUpperCase(), 150, 2, measure);
+	for (const [index, line] of library.entries()) ctx.fillText(line, 128, 168 + index * 20);
 	ctx.fillStyle = accent;
 	ctx.fillRect(114, 213, 28, 1);
 	if (book.year !== null) ctx.fillText(String(book.year), 128, 324);
-	// Angoli e spigoli schiariti dall'uso, come sul dorso.
-	const worn = 0.1 + 0.6 * age(book.year);
-	for (const [x, y] of [
-		[256, 0],
-		[512, 0],
-		[256, 384],
-		[512, 384],
-		[0, 0],
-		[0, 384]
-	] as const) {
-		const corner = ctx.createRadialGradient(x, y, 0, x, y, 26);
-		corner.addColorStop(0, `rgb(255 250 240 / ${String(34 * worn)}%)`);
-		corner.addColorStop(1, 'rgb(255 250 240 / 0%)');
-		ctx.fillStyle = corner;
-		ctx.fillRect(x - 26, y - 26, 52, 52);
-	}
+	if (look === 'print') drawWornCorners(ctx, book.year);
 	return canvas;
 }
 

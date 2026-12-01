@@ -39,6 +39,9 @@
 	--md-shape-m: 20px;
 	--md-shape-l: 28px;
 	--md-shape-full: 999px;
+
+	/* Menu e cartellini: il contenitore di Material, appena trasparente. */
+	--glass: color-mix(in srgb, var(--md-surface-container) 84%, transparent);
 	--md-elevation-2: 0 1px 2px rgb(0 0 0 / 30%), 0 2px 6px 2px rgb(0 0 0 / 15%);
 
 	/* Le molle di Motion.kt: "spatial" con appena un accenno di rimbalzo, "effects" senza. */
@@ -53,8 +56,15 @@
 	--ui-scale: 1;
 	--shelf-width: 95%;
 
-	/* Ai lati lo scaffale sfuma: il 2%, come EDGE_FADE in motion/view-switch.ts. */
-	--shelf-fade: linear-gradient(90deg, transparent 0, #000 2%, #000 98%, transparent 100%);
+	/* Dove, ai lati, finisce la tavola su cui poggiano i libri (plankSide in measures.ts). */
+	--shelf-side: calc(1.724% + 9px);
+	--shelf-cut: linear-gradient(
+		90deg,
+		transparent var(--shelf-side),
+		#000 var(--shelf-side),
+		#000 calc(100% - var(--shelf-side)),
+		transparent calc(100% - var(--shelf-side))
+	);
 
 	/* La scala dei dorsi: sono misurati tutti in questa unità. La legge anche il volo tra le due viste. */
 	--shelf-em: clamp(7px, calc((100svh - 470px) / 30), 13px);

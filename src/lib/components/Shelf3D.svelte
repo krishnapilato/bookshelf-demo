@@ -4,18 +4,22 @@
 -->
 <script lang="ts">
 	import { asset } from '$app/paths';
+	import { feel, feelRolling } from '#lib/motion/feel.ts';
 	import { report } from '#lib/report.ts';
-	import { PLANK_EDGE } from '#lib/shelf3d/measures.ts';
 	import type { ShelfItem } from '#lib/catalog/shelf.ts';
 	import type { ShelfScene } from '#lib/shelf3d/scene.ts';
 
 	interface Props {
 		items: ShelfItem[];
 		buttons: Record<string, HTMLElement | undefined>;
+		/** I libri aspettano ancora di cadere sullo scaffale. */
+		waiting: () => boolean;
 		onready: () => void;
 	}
 
-	let { items, buttons, onready }: Props = $props();
+	const MODELS = { shelf: asset('models/book-shelf.glb'), hand: asset('models/book.glb') };
+
+	let { items, buttons, waiting, onready }: Props = $props();
 
 	let canvas: HTMLCanvasElement | undefined = $state();
 	let scene: ShelfScene | null = $state(null);
@@ -27,8 +31,13 @@
 		let created: ShelfScene | null = null;
 		import('#lib/shelf3d/scene.ts')
 			.then(({ createShelfScene }) =>
-				createShelfScene(target, asset('models/book-shelf.glb'), () => {
-					if (!cancelled) onready();
+				createShelfScene(target, MODELS.shelf, {
+					waiting,
+					onrendered: () => {
+						if (!cancelled) onready();
+					},
+					onevent: feel,
+					onrolling: feelRolling
 				})
 			)
 			.then((ready) => {
@@ -39,12 +48,11 @@
 				}
 				scene = ready;
 				// Al primo clic il volo è già pronto, modello compreso: niente attesa tra il clic e la partenza.
-				void import('#lib/shelf3d/flight.ts').then(({ prepareFlight }) =>
-					prepareFlight({ shelf: asset('models/book-shelf.glb'), hand: asset('models/book.glb') })
-				);
+				void import('#lib/shelf3d/hand-stage.ts').then(({ prepareHand }) => prepareHand(MODELS));
+				void import('#lib/shelf3d/flight.ts');
 			})
 			.catch((error: unknown) => {
-				report('scaffale 3D, resta quello in CSS', error);
+				report('3D shelf unavailable, the CSS shelf stays', error);
 				scene = null;
 			});
 		return () => {
@@ -52,6 +60,11 @@
 			created?.dispose();
 		};
 	});
+
+	/** Il dito è su questo libro: si veste già, e quando vola è pronto. */
+	export function prepare(item: ShelfItem): void {
+		if (scene) void import('#lib/shelf3d/hand-stage.ts').then(({ prepareBook }) => prepareBook(MODELS, item));
+	}
 
 	$effect(() => {
 		scene?.setBooks(
@@ -63,13 +76,7 @@
 	});
 </script>
 
-<canvas
-	bind:this={canvas}
-	class="shelf-3d"
-	data-part="layer"
-	style:--plank-edge="{PLANK_EDGE}px"
-	aria-hidden="true"
-></canvas>
+<canvas bind:this={canvas} class="shelf-3d" data-part="layer" aria-hidden="true"></canvas>
 
 <style>
 	.shelf-3d {
@@ -79,6 +86,8 @@
 		width: 100%;
 		height: calc(100% - var(--plank-edge));
 		pointer-events: none;
-		mask-image: var(--shelf-fade);
+
+		/* Cadendo, i libri entrano sfumando dall'alto, non da un taglio netto. */
+		mask-image: linear-gradient(transparent, #000 44px);
 	}
 </style>

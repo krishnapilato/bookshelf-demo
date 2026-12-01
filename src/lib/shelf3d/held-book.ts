@@ -28,6 +28,7 @@ export interface Flight3D {
 	/** Porta ciò che si tiene sotto il dito. */
 	pull: (x: number) => void;
 	letGo: () => void;
+	/** Lascia la superficie: da qui in poi lo disegna lo scaffale. */
 	dispose: () => void;
 }
 
@@ -35,7 +36,14 @@ export interface Flight3D {
 export type Grip = 'part' | 'book' | null;
 
 /** Cosa è successo al libro, per chi lo fa sentire. */
-export type BookEvent = 'lift' | 'land' | 'open' | 'shut' | 'page' | 'riffle' | 'slide' | 'home';
+export type BookEvent = 'lift' | 'land' | 'open' | 'shut' | 'page' | 'riffle' | 'slide' | 'home' | 'thud';
+
+/** Dove e come si sente: `x` da -1 (sinistra) a 1, `heavy` da 0 (sottile) a 1, `force` quanto forte. */
+export interface Felt {
+	x?: number;
+	heavy?: number;
+	force?: number;
+}
 
 /** I modelli: quello leggero dello scaffale, che accende il motore, e quello dettagliato da tenere in mano. */
 export interface BookModels {

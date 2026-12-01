@@ -1,30 +1,32 @@
+import { TEXT } from '#lib/text.ts';
+
 /** Tutti i generi della biblioteca, per famiglia. */
 const GENRE_FAMILIES = [
 	{
-		name: 'Romanzi e racconti',
+		name: 'Novels and stories',
 		genres: [
-			'Narrativa',
-			'Classici',
-			'Avventura',
-			'Fantascienza',
+			'Fiction',
+			'Classics',
+			'Adventure',
+			'Science Fiction',
 			'Fantasy',
-			'Gialli',
+			'Crime',
 			'Horror',
-			'Romanzi rosa',
-			'Romanzi storici'
+			'Romance',
+			'Historical Fiction'
 		]
 	},
-	{ name: 'Ragazzi e fumetti', genres: ['Ragazzi', 'Fumetti'] },
-	{ name: 'Poesia e teatro', genres: ['Poesia', 'Teatro'] },
+	{ name: 'Young readers and comics', genres: ['Children', 'Comics'] },
+	{ name: 'Poetry and drama', genres: ['Poetry', 'Drama'] },
 	{
-		name: 'Storia e società',
-		genres: ['Storia', 'Biografie', 'Attualità', 'Politica', 'Diritto', 'Economia', 'Tradizioni']
+		name: 'History and society',
+		genres: ['History', 'Biography', 'Current Affairs', 'Politics', 'Law', 'Economics', 'Folklore']
 	},
 	{
-		name: 'Scienza e pensiero',
-		genres: ['Scienza', 'Natura', 'Salute', 'Psicologia', 'Filosofia', 'Religione', 'Lingue']
+		name: 'Science and thought',
+		genres: ['Science', 'Nature', 'Health', 'Psychology', 'Philosophy', 'Religion', 'Languages']
 	},
-	{ name: 'Arte e tempo libero', genres: ['Arte', 'Musica', 'Cucina', 'Sport', 'Viaggi'] }
+	{ name: 'Arts and leisure', genres: ['Art', 'Music', 'Cooking', 'Sport', 'Travel'] }
 ] as const;
 
 export interface GenreFamily {
@@ -37,5 +39,5 @@ export function genreFamilies(inUse: readonly string[]): GenreFamily[] {
 	const known = new Set<string>(GENRE_FAMILIES.flatMap(({ genres }) => [...genres]));
 	const others = inUse.filter((genre) => !known.has(genre));
 	const families = GENRE_FAMILIES.map(({ name, genres }) => ({ name, genres: [...genres] as string[] }));
-	return others.length > 0 ? [...families, { name: 'Altri', genres: others }] : families;
+	return others.length > 0 ? [...families, { name: TEXT.filters.otherGenres, genres: others }] : families;
 }

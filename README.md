@@ -14,7 +14,7 @@
 [![WCAG](https://img.shields.io/badge/WCAG-2.1_AA-005A9C?style=flat-square)](https://www.w3.org/TR/WCAG21/)
 
 A library catalogue as a **3D bookshelf you can browse**, or as a plain list, with search and filters. Read-only: no
-forms, no cookies, no personal data. The interface is in Italian; _dorso_ is the spine of a book.
+forms, no cookies, no personal data. _Dorso_ is Italian for the spine of a book.
 
 **[Try it](https://krishnapilato.github.io/dorso-demo/)** — a demo with 10,000 invented books.
 
@@ -35,19 +35,19 @@ forms, no cookies, no personal data. The interface is in Italian; _dorso_ is the
 
 ## At a glance
 
-| What                   | How                                                                                                                            |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| **Search and filters** | Text, genre, author initial, year; only books available right now                                                              |
-| **3D shelf**           | Blender models in Three.js, on top of real HTML buttons; without WebGL a CSS shelf takes over                                  |
-| **Book in hand**       | It leans out and lands at a three-quarter angle; drag to turn it, pinch or scroll to come closer, throw it down to put it back |
-| **Open it**            | Tap, or pull the cover: printed endpapers, pages that bend and cast shadows, a title page and the library card                 |
-| **Living shelf**       | Neighbours lean into the gap, books sway while scrolling, and a search moves them instead of replacing them                    |
-| **Share a book**       | An open book has its own address; the back button closes it, a side swipe opens the one next to it                             |
-| **Feel**               | Quiet paper and wood sounds, synthesised; a light tap where phones can vibrate                                                 |
-| **Shelf ↔ list**       | Every book flies to its place, with its own weight                                                                             |
-| **Physics**            | Mass, air, inertia and friction in Rust; the browser only receives a table                                                     |
-| **Phones first**       | 48 px targets, landscape and notches included                                                                                  |
-| **Scale**              | Tested with 10,000 books: the first shelf is 8 kB, the rest arrives when the page is idle or someone searches                  |
+| What                   | How                                                                                                                                |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| **Search and filters** | Text, genre, author initial, year; only books available right now                                                                  |
+| **3D shelf**           | Blender models in Three.js, on top of real HTML buttons; without WebGL a CSS shelf takes over                                      |
+| **Book in hand**       | It leans out and lands at a three-quarter angle; drag to turn it, pinch or scroll to come closer, throw it down to put it back     |
+| **Open it**            | Tap, or pull the cover: printed endpapers, pages that bend and cast shadows, a title page and the library card                     |
+| **Living shelf**       | Books drop onto the oak with their weight, lean into gaps, trail behind a fast scroll; a search pulls some out and slides the rest |
+| **Share a book**       | An open book has its own address; the back button closes it, a side swipe swaps it with its neighbour in mid-air                   |
+| **Feel**               | Paper, cloth and wood sounds, synthesised and placed in space; corners curl, the ribbon swings; a light tap on phones              |
+| **Shelf ↔ list**       | Every book flies to its place, with its own weight                                                                                 |
+| **Physics**            | Mass, air, inertia and friction in Rust; the browser only receives a table                                                         |
+| **Phones first**       | 48 px targets, landscape and notches included                                                                                      |
+| **Scale**              | Tested with 10,000 books: the first shelf is 8 kB, the rest arrives when the page is idle or someone searches                      |
 
 ## Architecture
 
@@ -61,7 +61,7 @@ flowchart LR
     end
     store[("Supabase<br/>or mock catalogue")]
 
-    browser -- "GET /?q=…&lettera=C" --> load
+    browser -- "GET /?q=…&letter=C" --> load
     load --> criteria
     load --> data --> store
 ```
@@ -86,6 +86,9 @@ flowchart LR
     glb --> engine
     table --> flight & switch
 ```
+
+**Smooth by construction.** Covers and pages of every book on the shelf are one instanced draw each; the book in hand is a
+rig that changes clothes instead of being rebuilt; spines are printed a few milliseconds per frame, sounds in a worker.
 
 **One WebGL context for everything.** It draws off-screen and copies to three surfaces (shelf, flight, book in hand), so
 models, programs and printed spines are shared: switching between shelf and list starts in 55 ms the first time and
@@ -113,6 +116,20 @@ The demo, in [`demo/`](demo/), reuses pages and components and only replaces how
 | The whole catalogue in memory            | One search, identical on mock and real data         | Tens of thousands of books, not millions   |
 | Physics in Rust, run at development time | No WebAssembly in the browser, strict CSP untouched | Only planned movements, no free collisions |
 | A warning is an error                    | The code stays predictable for whoever comes next   | Every change takes a little longer         |
+
+### Why it looks and behaves this way
+
+| Choice                            | Why                                                                                                                                                                                                                                 | Price                                         |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| Light theme only                  | A shelf is a lit object: wood, cloth, shadows and reflections are calibrated for one light, and one theme means one set of contrasts to verify                                                                                      | No dark mode at night                         |
+| Material 3                        | An open design system people already know from their phones: nothing new to learn. The interface stays quiet, so the books carry the character                                                                                      | Less of a look of its own                     |
+| English only                      | The demo speaks to an international audience. Every sentence lives in [`text.ts`](src/lib/text.ts): another language is that file, the genres and a catalogue                                                                       | No language switch                            |
+| Invented books and library        | Nothing is borrowed: titles, authors and places are generated, the same at every run                                                                                                                                                | No real covers                                |
+| The object is the interface       | No buttons around the book: it opens, turns and goes back the way a real one does. Equivalent controls exist for keyboard and screen readers                                                                                        | A gesture must be discovered: the cover hints |
+| Motion answers "where did it go?" | A book leaves its place and returns to it, a search pulls some out and slides the rest, list rows become books. Weight sets the pace. With reduced motion the shelf stands still and views swap; only the book you open still flies | Slower than a cut                             |
+| Books never leave the plank       | No fade, no cut: at the edge a book gets thinner until it is gone, and the first one always stops whole                                                                                                                             | The last one may look thinner                 |
+| Sound is synthesised              | Friction, crackle and knocks computed in a worker, placed where the book is: no audio files, no licences                                                                                                                            | An approximation, not a recording             |
+| A list beside the shelf           | A shelf is for browsing, a list for reading: same books, same address                                                                                                                                                               | Two views to keep aligned                     |
 
 ## Security
 

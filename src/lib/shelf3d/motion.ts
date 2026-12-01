@@ -4,7 +4,7 @@
  */
 import { SPINE_HEIGHT } from '#lib/catalog/spine.ts';
 import table from './flight-table.json';
-import { BOOK_HEIGHT_M } from './measures.ts';
+import { BOOK_HEIGHT_M, KG_PER_METRE } from './measures.ts';
 
 interface Row {
 	duration: number;
@@ -53,6 +53,14 @@ function sample(column: number[], position: number): number {
 /** Lo spessore vero di un dorso, in metri, dalle sue proporzioni sullo scaffale. */
 export function thicknessOf(spine: { width: number }): number {
 	return (spine.width / SPINE_HEIGHT) * BOOK_HEIGHT_M;
+}
+
+/** Quanto pesa un libro spesso, kg: oltre, si sente uguale. */
+const HEAVY_KG = 0.8;
+
+/** Quanto si sente il suo peso: 0 sottile, 1 spesso. */
+export function heaviness(spine: { width: number }): number {
+	return Math.min(1, (thicknessOf(spine) * KG_PER_METRE) / HEAVY_KG);
 }
 
 /** `spine`: spessore in metri. `distance`: strada in metri. `dropped`: la mano lo lascia sul ripiano. */

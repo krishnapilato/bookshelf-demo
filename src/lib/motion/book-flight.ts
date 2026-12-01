@@ -76,6 +76,25 @@ export async function flyIn(parts: FlightParts): Promise<void> {
 	).finished;
 }
 
+/** Il libro torna al suo posto mentre un altro esce: la scheda resta. */
+export async function giveWay(flight: Flight3D, source: HTMLElement, slot: HTMLElement): Promise<void> {
+	source.dispatchEvent(new Event('dorso:make-room', { bubbles: true }));
+	await flight.flyBack(source.getBoundingClientRect(), slot);
+	flight.dispose();
+}
+
+/** L'ombra se ne va con il libro di prima e torna con quello nuovo. */
+export function passShadow(shadow: HTMLElement): void {
+	shadow.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, easing: 'ease-in' });
+	shadow.animate(
+		[
+			{ opacity: 0, transform: 'scale(.8, .4)' },
+			{ opacity: 1, transform: 'none' }
+		],
+		{ duration: 620, delay: LANDING_AT, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'backwards' }
+	);
+}
+
 export async function flyBack(parts: FlightParts & SheetParts): Promise<void> {
 	const { source, slot, flyer, backdrop, shadow, flight } = parts;
 	// Prima si chiude del tutto, poi torna: un libro non si rimette a posto aperto, e fino ad allora la scheda resta.

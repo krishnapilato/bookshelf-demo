@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BookPose } from './engine.ts';
-import { lean, leanGoal, slidAway, Sway, tipped } from './shelf-physics.ts';
+import { lean, leanGoal, Sway, tipped } from './shelf-physics.ts';
 
 const pose: BookPose = { x: 100, y: 200, z: 0, thickness: 40, height: 390, tilt: 0, roll: 0, yaw: 0 };
 
@@ -44,31 +44,35 @@ describe('leaning', () => {
 });
 
 describe('scrolling', () => {
-	it('leaves the books behind at first, then they come to rest', () => {
+	/** Quanto pendono al massimo, scorrendo a tanti pixel al secondo. */
+	const most = (pace: number): number => {
 		const sway = new Sway();
-		let position = 0;
-		sway.step(position, 0.016);
-		let most = 0;
-		for (let i = 0; i < 20; i++) {
-			position += 30;
-			sway.step(position, 0.016);
-			most = Math.min(most, sway.angle);
+		let angle = 0;
+		for (let i = 0; i < 60; i++) {
+			sway.step((i * pace) / 60, 1 / 60);
+			angle = Math.max(angle, Math.abs(sway.angle));
 		}
-		expect(most).toBeLessThan(-0.005);
-		expect(most).toBeGreaterThan(-0.06);
-		let frames = 0;
-		while (sway.step(position, 0.016)) expect(frames++).toBeLessThan(400);
-		expect(sway.angle).toBe(0);
-	});
-});
+		return angle;
+	};
 
-describe('slidAway', () => {
-	it('goes out by the nearest side, behind the others', () => {
-		expect(slidAway(pose, 1000, 0)).toStrictEqual(pose);
-		const half = slidAway(pose, 1000, 400);
-		expect(half?.x).toBeLessThan(pose.x);
-		expect(half?.z).toBeLessThan(0);
-		expect(slidAway({ ...pose, x: 900 }, 1000, 400)?.x).toBeGreaterThan(900);
-		expect(slidAway(pose, 1000, 5000)).toBeNull();
+	it('leans the more the faster it goes', () => {
+		const leans = [200, 600, 1500, 4000].map(most);
+		for (const [i, angle] of leans.slice(1).entries()) expect(angle).toBeGreaterThan((leans[i] ?? 0) * 1.4);
+		expect(leans[0]).toBeLessThan(0.03);
+		expect(most(20_000)).toBeLessThan(0.3);
+	});
+
+	it('leaves the books behind, then goes past and comes to rest', () => {
+		const sway = new Sway();
+		for (let i = 0; i < 40; i++) sway.step(i * 50, 1 / 60);
+		expect(sway.angle).toBeLessThan(-0.02);
+		let past = 0;
+		let frames = 0;
+		while (sway.step(39 * 50, 1 / 60)) {
+			past = Math.max(past, sway.angle);
+			expect(frames++).toBeLessThan(500);
+		}
+		expect(past).toBeGreaterThan(0.005);
+		expect(sway.angle).toBe(0);
 	});
 });

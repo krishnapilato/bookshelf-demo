@@ -4,9 +4,11 @@
 -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import Shelf from '~icons/material-symbols/shelves-outline-rounded';
-	import List from '~icons/material-symbols/view-list-outline-rounded';
+	import listIcon from './icons/list.webp?url';
+	import shelfIcon from './icons/shelf.webp?url';
 	import { writeCriteria, type Criteria } from '#lib/catalog/criteria.ts';
+
+	import { TEXT } from '#lib/text.ts';
 
 	interface Props {
 		criteria: Criteria;
@@ -17,7 +19,7 @@
 	let { criteria, onswitch }: Props = $props();
 
 	const list = $derived(criteria.view === 'list');
-	const label = $derived(list ? 'Mostra lo scaffale' : 'Mostra come elenco');
+	const label = $derived(list ? TEXT.showShelf : TEXT.showList);
 	const href = $derived.by(() => {
 		const params = writeCriteria({ ...criteria, view: list ? 'shelf' : 'list' }).toString();
 		return params ? resolve(`/?${params}`) : resolve('/');
@@ -36,8 +38,8 @@
 		onswitch();
 	}}
 >
-	<span class="to-list"><List aria-hidden="true" /></span>
-	<span class="to-shelf"><Shelf aria-hidden="true" /></span>
+	<span class="to-list"><img src={listIcon} alt="" /></span>
+	<span class="to-shelf"><img src={shelfIcon} alt="" /></span>
 </a>
 
 <style>
@@ -49,15 +51,26 @@
 			transform var(--md-duration-spatial) var(--md-spring-spatial);
 	}
 
-	.icon-btn :global(svg) {
-		width: 24px;
-		height: 24px;
+	/* Piccoli oggetti veri (blender/icons.py): è l'icona a essere in rilievo. Passandoci sopra si alza. */
+	img {
+		width: 36px;
+		height: 36px;
+		filter: drop-shadow(0 1.5px 1.5px rgb(24 34 52 / 32%));
+		transition: transform var(--md-duration-effects) var(--md-spring-spatial);
+		pointer-events: none;
 	}
 
-	@media (width <= 560px) and (height > 500px) {
-		.icon-btn {
-			background: var(--md-surface-container-high);
-		}
+	/* Niente alone: risponde l’oggetto. */
+	.icon-btn::before {
+		display: none;
+	}
+
+	.icon-btn:hover img {
+		transform: translateY(-1.5px) scale(1.06);
+	}
+
+	.icon-btn:active img {
+		transform: translateY(1px) scale(0.95);
 	}
 
 	.to-shelf {

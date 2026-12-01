@@ -1,4 +1,5 @@
 import * as v from 'valibot';
+import { ADDRESS } from '#lib/text.ts';
 import { ALL, FILTER_KEYS, FILTERS, noFilters, type FilterKey, type Filters } from './filters.ts';
 import { genreName } from './types.ts';
 
@@ -12,15 +13,15 @@ export interface Criteria {
 	view: View;
 }
 
-const VIEW_PARAM = 'vista';
-const LIST_VALUE = 'elenco';
+const VIEW_PARAM = ADDRESS.view;
+const LIST_VALUE = ADDRESS.list;
 
 const MAX_QUERY_LENGTH = 80;
 
 const PARAMS: Record<FilterKey, string> = {
-	genre: 'genere',
-	letter: 'lettera',
-	period: 'anno'
+	genre: ADDRESS.genre,
+	letter: ADDRESS.letter,
+	period: ADDRESS.period
 };
 
 /** Legge l'URL accettando solo valori previsti: tutto il resto viene ignorato, non rifiutato. */
@@ -39,7 +40,7 @@ export function readCriteria(params: URLSearchParams): Criteria {
 	return { query, filters, view: params.get(VIEW_PARAM) === LIST_VALUE ? 'list' : 'shelf' };
 }
 
-const BOOK_PARAM = 'libro';
+const BOOK_PARAM = ADDRESS.book;
 
 /** Il libro aperto, se l'indirizzo ne nomina uno plausibile. */
 export function readBook(params: URLSearchParams): string | null {

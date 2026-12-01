@@ -8,7 +8,7 @@ function menuAllowed(page: Page, selector: string): Promise<boolean> {
 		.evaluate((el) => el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })));
 }
 
-for (const path of ['/', '/?vista=elenco']) {
+for (const path of ['/', '/?view=list']) {
 	test(`no text selection and no right-click menu on ${path}`, async ({ page }) => {
 		await page.goto(path);
 		await expect(page.locator('h1')).toBeAttached();
@@ -23,7 +23,7 @@ for (const path of ['/', '/?vista=elenco']) {
 test('form fields keep selection and the right-click menu, to paste and correct', async ({ page }) => {
 	await page.goto('/');
 	const search = page.getByRole('searchbox');
-	await search.fill('giardino');
+	await search.fill('notebook');
 	expect(await menuAllowed(page, 'input[name="q"]')).toBe(true);
 	await search.selectText();
 	expect(

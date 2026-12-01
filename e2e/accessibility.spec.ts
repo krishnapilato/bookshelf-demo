@@ -13,7 +13,7 @@ async function violations(page: Page) {
 
 test('the catalog meets WCAG 2.1 AA', async ({ page }) => {
 	await page.goto('/');
-	await expect(page.getByRole('region', { name: 'Scaffale' }).getByRole('button')).not.toHaveCount(0);
+	await expect(page.getByRole('region', { name: 'Shelf' }).getByRole('button')).not.toHaveCount(0);
 	expect(await violations(page)).toStrictEqual([]);
 });
 
@@ -25,7 +25,7 @@ test('an open book meets WCAG 2.1 AA', async ({ page }) => {
 });
 
 test('the catalog as a list meets WCAG 2.1 AA', async ({ page }) => {
-	await page.goto('/?vista=elenco');
+	await page.goto('/?view=list');
 	expect(await violations(page)).toStrictEqual([]);
 });
 

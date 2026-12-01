@@ -6,6 +6,13 @@ export interface ShelfItem {
 	spine: Spine;
 }
 
+/** L'etichetta sopra il libro indicato. */
+export interface CaptionOf {
+	x: number;
+	book: Book;
+	visible: boolean;
+}
+
 /** Il libro scelto sullo scaffale, con quello che serve alla modale per farlo volare. */
 export interface OpenedBook {
 	book: Book;

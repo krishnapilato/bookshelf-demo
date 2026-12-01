@@ -19,7 +19,7 @@ describe('spineAuthor', () => {
 			'Massimiliano Bartolomeo Castelnuovo Garfagnini de Villafranca, Anna Rossi',
 			3
 		);
-		expect(lines.join(' ')).toBe('M. B. C. G. DE VILLAFRANCA E ALTRI');
+		expect(lines.join(' ')).toBe('M. B. C. G. DE VILLAFRANCA ET AL.');
 	});
 
 	it('never cuts a name and never leaves its space, for every book and every width', async () => {

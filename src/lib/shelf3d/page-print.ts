@@ -1,7 +1,7 @@
 /** Cosa c'è stampato sulle prime pagine: solo quello che la biblioteca sa davvero del libro. */
-import { LIBRARY } from '#lib/catalog/format.ts';
 import { cardRows } from '#lib/catalog/pages.ts';
 import type { Book } from '#lib/catalog/types.ts';
+import { LIBRARY, TEXT } from '#lib/text.ts';
 import type { Spine } from '#lib/catalog/spine.ts';
 import { cssColor, wrapText } from './spine-label.ts';
 
@@ -117,7 +117,7 @@ export function drawTitlePage({ title, author, genres, year }: Book): HTMLCanvas
 	if (genres[0]) lines(ctx, genres[0], 28, 400, below + 84, 1);
 	lines(
 		ctx,
-		[LIBRARY.name, year === null ? '' : String(year)].filter(Boolean).join(' · '),
+		[LIBRARY, year === null ? '' : String(year)].filter(Boolean).join(' · '),
 		24,
 		400,
 		HEIGHT - 120,
@@ -139,7 +139,7 @@ export function drawCard(book: Book): HTMLCanvasElement {
 	ctx.strokeRect(left, top, across, 120 + rows.length * 106);
 	ctx.fillStyle = FAINT;
 	ctx.letterSpacing = '3px';
-	lines(ctx, LIBRARY.name.toUpperCase(), 20, 500, top + 52, 1);
+	lines(ctx, LIBRARY.toUpperCase(), 20, 500, top + 52, 1);
 	ctx.letterSpacing = '0px';
 	ctx.textAlign = 'left';
 	for (const [index, [name, value]] of rows.entries()) {
@@ -161,8 +161,8 @@ export function drawExLibris(): HTMLCanvasElement {
 	const [canvas, ctx] = sheet();
 	if (!ctx) return canvas;
 	ctx.fillStyle = FAINT;
-	lines(ctx, 'Ex libris', 26, 400, 520, 1);
+	lines(ctx, TEXT.print.exLibris, 26, 400, 520, 1);
 	ctx.fillStyle = INK;
-	lines(ctx, LIBRARY.name, 34, 500, 580, 2);
+	lines(ctx, LIBRARY, 34, 500, 580, 2);
 	return canvas;
 }

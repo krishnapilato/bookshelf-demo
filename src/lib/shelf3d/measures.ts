@@ -20,8 +20,16 @@ export const WALL_GAP = 140;
 export const GROUND_SHADOW = 0.06;
 export const WALL_SHADOW = 0.12;
 
-/** Quanti pixel in fondo allo scaffale restano fuori dallo strato 3D: la camera guarda da lì. */
-export const PLANK_EDGE = 34;
+/**
+ * Dove poggiano i libri la tavola è più lontana del suo bordo, quindi in vista più stretta: di tanto per lato, in parti
+ * della vista e in pixel (material.css: `--shelf-side`). Oltre, un libro starebbe nel vuoto.
+ */
+const PLANK_SIDE = { share: 0.01724, px: 9 };
+
+export const plankSide = (view: number): number => view * PLANK_SIDE.share + PLANK_SIDE.px;
+
+/** Quanto la tavola della pagina sale sotto i libri (Shelf.svelte: il margine di `.plank`). */
+export const PLANK_OVERLAP = 8;
 
 /**
  * Oltre il bordo dello scaffale i libri in 3D ci sono già: la prospettiva ne fa sporgere il fianco, e mentre si

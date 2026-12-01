@@ -1,10 +1,12 @@
-"""Il legno del ripiano, calcolato: frassino massiccio chiaro, con i segni di una biblioteca usata. Nessuna fotografia.
+"""Il legno del ripiano, calcolato: una tavola di rovere massiccio oliato. Nessuna fotografia.
 
 Uso:  npm run model
-oppure: blender -b --factory-startup -P blender/wood.py -- src/lib/shelf3d/wood/wood-top.webp src/lib/shelf3d/wood/wood-front.webp
+oppure: blender -b --factory-startup -P blender/wood.py -- src/lib/shelf3d/wood/oak.webp src/lib/shelf3d/wood/oak-relief.webp
 
-Anelli di crescita tagliati per il lungo, piegati attorno a tre nodi; pori allungati; e l'usura: lo spigolo schiarito
-dalle mani, graffi dei libri trascinati, qualche ammaccatura.
+La tavola è tagliata da un tronco: ogni punto, sul piano e sul fronte, sa a che distanza è dal midollo, quindi gli anelli
+sono quelli di un albero e girano lo spigolo senza interrompersi. Poi i pori del legno primaverile, le fibre, gli specchi
+del rovere, e poca usura. L'immagine è la tavola srotolata: in alto il fondo del piano, in basso il fronte
+(src/lib/shelf3d/plank.ts). Il rilievo tiene nel rosso l'altezza e nel verde quanto è opaco.
 """
 
 import os
@@ -13,7 +15,9 @@ import sys
 import bpy
 import numpy as np
 
-WIDTH = 2400
+WIDTH, HEIGHT = 3072, 448
+# Centimetri: quanto è lunga l'immagine, quanto è profondo il piano, quanto è spessa la tavola.
+LENGTH, DEPTH, THICK = 133.0, 16.3, 2.6
 rng = np.random.default_rng(1962)
 lattice = rng.random((512, 512))
 
@@ -32,86 +36,101 @@ def fbm(x, y, octaves):
     total, weight = np.zeros_like(x), 0.0
     for octave in range(octaves):
         scale = 2 ** octave
-        total += noise(x * scale, y * scale + 17 * octave) / scale
+        total += noise(x * scale + 31 * octave, y * scale + 17 * octave) / scale
         weight += 1 / scale
-    return total / weight
+    return total / weight - 0.5
 
 
-def grain(height, across, shift):
-    """`across`: quanti centimetri di tavola si vedono in altezza. Restituisce chiaro (0–1) e le coordinate."""
-    u, v = np.meshgrid(np.arange(WIDTH) / WIDTH, np.arange(height) / height)
-    length, depth = u * 160.0, v * across + shift
-    bend = 5.0 * (fbm(length * 0.018, depth * 0.1, 4) - 0.5)
-    knots = np.zeros_like(u)
-    for kx, ky, size in ((31.0, shift + across * 0.3, 2.2), (88.0, shift + across * 0.8, 1.5), (133.0, shift + across * 0.1, 2.8)):
-        d2 = ((length - kx) / 2.6) ** 2 + (depth - ky) ** 2
-        bend += 1.6 * size * np.exp(-d2 / (size * size * 3)) * np.sign(depth - ky + 1e-6)
-        knots = np.maximum(knots, np.exp(-d2 / (size * 0.22)))
-    rings = (depth + bend) * 1.9 + 0.5 * fbm(length * 0.05, depth * 1.2, 3)
-    # Un anello: legno primaverile chiaro che scurisce piano, poi si interrompe di colpo.
-    ring = (rings % 1.0) ** 2.2
-    pores = np.clip(fbm(length * 2.2, depth * 16.0, 4) - 0.56, 0, 1) * 3.0
-    silk = fbm(length * 0.35, depth * 30.0, 3) - 0.5
-    light = 0.80 - 0.15 * ring - 0.15 * pores + 0.07 * silk + 0.05 * (fbm(length * 0.02, depth * 0.2, 3) - 0.5)
-    return light - 0.34 * knots, u, v
+def tree(x, s):
+    """Distanza dal midollo, in centimetri: il tronco non è mai dritto né tondo."""
+    z = np.minimum(s, DEPTH)
+    y = -np.maximum(s - DEPTH, 0)
+    heart_z = 9.6 + 5.2 * fbm(x * 0.011, np.zeros_like(x), 3) + 0.7 * fbm(x * 0.05, np.ones_like(x) * 7, 2)
+    heart_y = -5.2 + 5.6 * fbm(x * 0.009, np.ones_like(x) * 3.3, 3)
+    r = np.hypot((z - heart_z) * 0.92, y - heart_y)
+    r += 0.55 * fbm(x * 0.035, (z - y) * 0.16, 4)
+    r += 0.10 * fbm(x * 0.22, (z - y) * 0.9, 3)
+    return r
 
 
-def scratches(light, count, longest):
-    height = light.shape[0]
-    for _ in range(count):
-        x, y = rng.integers(0, WIDTH), rng.integers(0, height)
-        size, slope = rng.integers(12, longest), rng.normal(0, 0.05)
-        value = rng.choice([0.06, -0.07]) * rng.uniform(0.4, 1.0)
+def grain():
+    u, v = np.meshgrid((np.arange(WIDTH) + 0.5) / WIDTH, (np.arange(HEIGHT) + 0.5) / HEIGHT)
+    x, s = u * LENGTH, v * (DEPTH + THICK)
+    r = tree(x, s)
+    # Anni buoni e anni cattivi: gli anelli non sono mai larghi uguale.
+    years = r * 2.5 + 1.5 * fbm(r * 0.55, np.zeros_like(r) + 9, 3)
+    phase = years % 1.0
+    year = np.floor(years)
+    strength = 0.55 + 0.75 * noise(year * 0.73 + 5, np.zeros_like(r) + 2)
+    # Il legno primaverile, poroso e scuro, sfuma piano in quello estivo, compatto; poi riparte di colpo.
+    early = np.exp(-((phase / 0.24) ** 1.5)) + 0.5 * np.exp(-(((1 - phase) / 0.05) ** 2))
+    late = np.clip((phase - 0.35) / 0.65, 0, 1) ** 1.5
+    # I vasi: trattini lunghi e sottili, fitti nel legno primaverile, radi altrove.
+    across = s + 0.35 * fbm(x * 0.12, s * 0.5, 2)
+    vessels = noise(x * 2.1, across * 17.0) * 0.6 + noise(x * 3.7 + 50, across * 23.0 + 9) * 0.4
+    pores = np.clip(vessels - (0.70 - 0.20 * early * strength), 0, 1) * 4.2
+    pores = np.clip(pores, 0, 1)
+    fibres = fbm(x * 0.55, across * 21.0, 4)
+    silk = fbm(x * 0.16, across * 6.5, 4)
+    # Gli specchi: lenti chiare e lucide, dove il taglio segue i raggi del tronco.
+    mirror = np.clip(noise(x * 0.75 + 11, across * 7.0) - 0.80, 0, 1) * 5 * np.clip(noise(x * 0.05, s * 0.2) - 0.35, 0, 1)
+    light = 0.735 - 0.15 * early * strength - 0.055 * late - 0.20 * pores * (0.45 + 0.55 * early)
+    light += 0.17 * fibres + 0.15 * silk + 0.10 * mirror + 0.11 * fbm(x * 0.02, s * 0.28, 3)
+    height = 0.62 - 0.42 * pores - 0.12 * early * strength + 0.16 * fibres
+    rough = 0.60 + 0.14 * early * strength + 0.16 * pores + 0.10 * silk - 0.22 * mirror
+    return light, height, rough, u, v
+
+
+def wear(light, height, rough, u, v):
+    front = DEPTH / (DEPTH + THICK)
+    # Lo spigolo, dove poggiano le mani: più chiaro, più lucido, appena consumato.
+    edge = np.exp(-(((v - front) / 0.012) ** 2)) * (0.55 + 0.9 * (fbm(u * 70, v * 9, 4) + 0.5))
+    light += 0.05 * edge
+    rough -= 0.12 * edge
+    # Dietro, sotto i libri, il legno ha preso meno luce: è rimasto più chiaro e più opaco.
+    light += 0.02 * np.clip((0.55 - v) / 0.55, 0, 1)
+    yy, xx = np.mgrid[0:HEIGHT, 0:WIDTH]
+    for _ in range(9):
+        cx, cy, radius = rng.integers(0, WIDTH), rng.integers(int(HEIGHT * 0.55), HEIGHT), rng.uniform(2.0, 4.5)
+        d = np.sqrt(((xx - cx) / 1.8) ** 2 + (yy - cy) ** 2) / radius
+        light -= 0.05 * np.exp(-d ** 2 * 2)
+        height -= 0.22 * np.exp(-d ** 2 * 2)
+    for _ in range(70):
+        sx, sy, size, slope = rng.integers(0, WIDTH), rng.integers(0, HEIGHT), rng.integers(20, 160), rng.normal(0, 0.04)
         for i in range(size):
-            px, py = x + i, int(y + slope * i)
-            if 0 <= px < WIDTH and 0 <= py < height:
-                light[py, px] += value * np.sin(np.pi * i / size)
-
-
-def dents(light, count):
-    height = light.shape[0]
-    yy, xx = np.mgrid[0:height, 0:WIDTH]
-    for _ in range(count):
-        x, y, r = rng.integers(0, WIDTH), rng.integers(0, height), rng.uniform(2.5, 6.0)
-        d = np.sqrt(((xx - x) / 1.7) ** 2 + (yy - y) ** 2) / r
-        light -= 0.15 * np.exp(-d ** 2 * 2)
-        light += 0.06 * np.exp(-((d - 1.3) ** 2) * 9)
+            px, py = sx + i, int(sy + slope * i)
+            if 0 <= px < WIDTH and 0 <= py < HEIGHT:
+                fade = np.sin(np.pi * i / size)
+                light[py, px] += 0.025 * fade
+                height[py, px] -= 0.08 * fade
 
 
 def colour(light):
-    """Frassino oliato: dal miele scuro al paglierino."""
-    stops = np.array([0.30, 0.55, 0.72, 0.90])
-    tones = np.array([[0.42, 0.28, 0.16], [0.69, 0.52, 0.34], [0.85, 0.70, 0.51], [0.95, 0.85, 0.69]])
+    """Rovere oliato chiaro: dal bruno dei pori al paglierino."""
+    stops = np.array([0.22, 0.42, 0.58, 0.70, 0.84])
+    tones = np.array([[0.27, 0.17, 0.10], [0.50, 0.35, 0.215], [0.69, 0.53, 0.36], [0.79, 0.645, 0.465], [0.875, 0.755, 0.585]])
     return np.stack([np.interp(light, stops, tones[:, c]) for c in range(3)], axis=-1)
 
 
-def save(light, output):
-    height = light.shape[0]
-    pixels = np.ones((height, WIDTH, 4), dtype=np.float32)
+def save(pixels, output, quality):
+    image = bpy.data.images.new(os.path.basename(output), WIDTH, HEIGHT)
+    full = np.ones((HEIGHT, WIDTH, 4), dtype=np.float32)
     # Blender scrive dal basso: la prima riga dell'array è quella in basso.
-    pixels[..., :3] = np.flipud(np.clip(colour(light), 0, 1))
-    image = bpy.data.images.new(os.path.basename(output), WIDTH, height)
-    image.pixels.foreach_set(pixels.ravel())
+    full[..., :3] = np.flipud(np.clip(pixels, 0, 1))
+    image.pixels.foreach_set(full.ravel())
     image.file_format = "WEBP"
     image.filepath_raw = os.path.abspath(output)
-    image.save(quality=86)
+    image.save(quality=quality)
     print(f"Legno esportato in {output}")
 
 
 if __name__ == "__main__":
-    top_path, front_path = sys.argv[sys.argv.index("--") + 1:]
-
-    top, u, v = grain(96, 12.0, 0.0)
-    # In fondo, sotto i libri, il legno è rimasto più scuro e lucido; davanti lo hanno schiarito le mani.
-    top += 0.07 * (v - 0.5) + 0.05 * np.clip((v - 0.8) / 0.2, 0, 1) * fbm(u * 60, v * 3, 3)
-    scratches(top, 190, 150)
-    dents(top, 10)
-    save(top, top_path)
-
-    front, u, v = grain(104, 3.0, 30.0)
-    rub = np.clip(1 - v / 0.16, 0, 1) * (0.35 + 0.9 * fbm(u * 45, v * 2 + 5, 4))
-    under = np.clip((v - 0.8) / 0.2, 0, 1)
-    front += 0.16 * rub - 0.14 * under
-    scratches(front, 80, 90)
-    dents(front, 26)
-    save(front, front_path)
+    colour_path, relief_path = sys.argv[sys.argv.index("--") + 1:]
+    light, height, rough, u, v = grain()
+    wear(light, height, rough, u, v)
+    tint = colour(light)
+    # Striature di colore lungo la fibra: lo stesso albero non è mai di un solo bruno.
+    warm = fbm(u * 2.2, v * 9, 3)[..., None]
+    tint = tint * (1 + warm * np.array([0.05, 0.0, -0.09]))
+    save(tint, colour_path, 84)
+    save(np.stack([height, rough, np.zeros_like(rough)], axis=-1), relief_path, 80)

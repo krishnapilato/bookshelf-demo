@@ -9,7 +9,7 @@
  */
 import type { ShelfItem } from '#lib/catalog/shelf.ts';
 import { matchingEyeHeight } from '#lib/shelf3d/book-model.ts';
-import { BOOK_HEIGHT_M, PLANK_EDGE } from '#lib/shelf3d/measures.ts';
+import { BOOK_HEIGHT_M, plankSide } from '#lib/shelf3d/measures.ts';
 import { getEngine, type Engine, type Stage as EngineStage } from '#lib/shelf3d/engine.ts';
 import { motionFor, thicknessOf } from '#lib/shelf3d/motion.ts';
 import { contactOf, durationOf, easeInOut, mix, poseAt } from './flight-path.ts';
@@ -18,7 +18,7 @@ import { allRows, anySpine, plank, rowOf, scrollerOf, shelf, shelfDrawing, spine
 import { near, offstage, poseOf, travellers, type Traveller } from './travellers.ts';
 
 type View = 'shelf' | 'list';
-type ShelfStage = Required<EngineStage>;
+type ShelfStage = Required<Omit<EngineStage, 'plank'>>;
 
 /** Il volo dei libri da una vista all'altra. Lo guida routes/+page.svelte: lift, cambio di pagina, land, release. */
 export interface ViewFlight {
@@ -36,8 +36,6 @@ const LIFT_MS = 560;
 const LIFT_STEP_MS = 34;
 /** Con tanti libri il passo si accorcia: la partenza dura sempre al massimo così. */
 const MAX_LIFT_STAGGER_MS = 800;
-/** Ai lati lo scaffale sfuma per questa parte della sua larghezza (--shelf-fade). */
-const EDGE_FADE = 0.02;
 /** Tra un libro e il successivo, all'arrivo. */
 const STAGGER_MS = 62;
 const MAX_STAGGER_MS = 880;
@@ -55,7 +53,8 @@ function shelfStage(): ShelfStage {
 	const bounds = shelf()?.getBoundingClientRect();
 	// La base dei libri, non il ripiano: lui sta ancora entrando, loro sono già al posto che avranno.
 	const spine = anySpine()?.getBoundingClientRect();
-	const view = bounds && { top: bounds.top, height: bounds.height - PLANK_EDGE };
+	const edge = parseFloat(getComputedStyle(shelf() ?? document.body).getPropertyValue('--plank-edge')) || 0;
+	const view = bounds && { top: bounds.top, height: bounds.height - edge };
 	return {
 		floor: spine?.bottom ?? window.innerHeight,
 		ground: 1,
@@ -70,6 +69,9 @@ function farewellPlank(hidden: HTMLElement[]): (() => void) | null {
 	const rect = original.getBoundingClientRect();
 	const copy = original.cloneNode(true) as HTMLElement;
 	copy.removeAttribute('data-part');
+	// La copia di un disegno nasce vuota.
+	const drawn = original.querySelector('canvas');
+	if (drawn) copy.querySelector('canvas')?.getContext('2d')?.drawImage(drawn, 0, 0);
 	// Stili suoi: quelli del componente vincerebbero su una classe, e la copia finirebbe in fondo alla pagina.
 	Object.assign(copy.style, {
 		position: 'fixed',
@@ -122,14 +124,14 @@ class Stage implements ViewFlight {
 	}
 
 	/**
-	 * Ai lati il palcoscenico sfuma dove sfuma lo scaffale, per tutto il volo: un libro non si vede mai dove, finito il
+	 * Ai lati il palcoscenico finisce dove finisce lo scaffale, per tutto il volo: un libro non si vede mai dove, finito il
 	 * volo, non ci sarebbe. I libri nell'elenco stanno al centro e non se ne accorgono.
 	 */
 	private cutLikeShelf(): void {
 		const bounds = shelf()?.getBoundingClientRect();
 		if (!bounds) return;
-		this.canvas.style.setProperty('--cut', `${String(bounds.left)}px`);
-		this.canvas.style.setProperty('--soft', `${String(bounds.width * EDGE_FADE)}px`);
+		const side = bounds.left + plankSide(bounds.width);
+		this.canvas.style.setProperty('--cut', `${String(side)}px`);
 	}
 
 	private hideSource(): void {
@@ -314,7 +316,7 @@ class Stage implements ViewFlight {
 		this.finish?.();
 		this.leavePlank?.();
 		for (const element of this.hidden) element.style.visibility = '';
-		for (const name of ['visibility', '--cut', '--soft']) this.canvas.style.removeProperty(name);
+		for (const name of ['visibility', '--cut']) this.canvas.style.removeProperty(name);
 		for (const animation of this.canvas.getAnimations()) animation.cancel();
 	}
 }

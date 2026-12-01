@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { tick, untrack } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
 	import { prefersReducedMotion } from 'svelte/motion';
 	import { goto } from '$app/navigation';
 	import { asset, resolve } from '$app/paths';
@@ -7,7 +7,7 @@
 	import { Debounced, watch } from 'runed';
 	import { bookParams, hasCriteria, writeCriteria, type Criteria } from '#lib/catalog/criteria.ts';
 	import type { Filters } from '#lib/catalog/filters.ts';
-	import { LIBRARY } from '#lib/catalog/format.ts';
+	import { TEXT } from '#lib/text.ts';
 	import type { OpenedBook } from '#lib/catalog/shelf.ts';
 	import type { ViewFlight } from '#lib/motion/view-switch.ts';
 	import { spineFor } from '#lib/catalog/spine.ts';
@@ -17,34 +17,37 @@
 	import FilterMenu from '#lib/components/FilterMenu.svelte';
 	import Shelf from '#lib/components/Shelf.svelte';
 	import BookList from '#lib/components/BookList.svelte';
+	import { wakeOnTouch } from '#lib/motion/feel.ts';
 	import { report } from '#lib/report.ts';
 	import ViewSwitch from '#lib/components/ViewSwitch.svelte';
 	import BookModal from '#lib/components/BookModal.svelte';
-	import Footer from '#lib/components/Footer.svelte';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 
+	onMount(wakeOnTouch);
+
 	/** Quanti libri si preparano per il primo volo: quelli che uno schermo largo mostra. */
 	const WARM_BOOKS = 60;
-
-	const count = new Intl.NumberFormat('it-IT');
 
 	let search = $state(untrack(() => data.criteria.query));
 	let menuOpen = $state(false);
 	let opened: OpenedBook | null = $state(null);
-	/** Il libro aperto ha lasciato lo scaffale: fino ad allora resta al suo posto. */
-	let flying = $state(false);
+	/** I libri che hanno lasciato lo scaffale: quello in mano, e quello che sta tornando. */
+	let away: string[] = $state([]);
 	/** I libri sullo scaffale: la pagina dal server più quelli caricati scorrendo. */
 	let loaded: Book[] = $derived(data.books);
 	let loading = false;
 	let top: HTMLElement | undefined = $state();
 	/** Le due viste sanno smontarsi; a schermo ce n'è una sola. */
-	let view: { leave: () => Promise<void>; openById?: (id: string) => Promise<boolean> } | undefined =
-		$state();
+	let view:
+		| {
+				leave: () => Promise<void>;
+				openById?: (id: string) => Promise<boolean>;
+				bring?: (id: string) => Promise<OpenedBook | null>;
+		  }
+		| undefined = $state();
 	let modal: { close: () => Promise<void> } | undefined = $state();
-	/** Il libro da aprire quando questo è tornato al suo posto. */
-	let next: string | null = null;
 	/** Il libro del link con cui si è arrivati: si apre una volta sola, a scaffale pronto. */
 	let linked = untrack(() => data.linked);
 	let switching = false;
@@ -62,16 +65,9 @@
 	const list = $derived(data.criteria.view === 'list');
 	const items = $derived(loaded.map((book) => ({ book, spine: spineFor(book) })));
 	const resultText = $derived.by(() => {
-		if (data.total === null) {
-			return loaded.length > 0
-				? 'Gli ultimi libri arrivati in biblioteca.'
-				: 'Lo scaffale si sta riempiendo: torna presto.';
-		}
-		if (data.total === 0) return 'Nessun libro trovato. Chiedi al banco: lo cerchiamo per te.';
-		if (data.total === 1) return '1 libro trovato.';
-		const scroll = list ? 'scorri' : 'scorri lo scaffale';
-		const more = loaded.length < data.total ? ` — ${scroll} per vederli tutti.` : '.';
-		return `${count.format(data.total)} libri trovati${more}`;
+		if (data.total === null) return loaded.length > 0 ? TEXT.results.opening : TEXT.results.empty;
+		if (data.total === 0) return TEXT.results.none;
+		return TEXT.results.found(data.total, loaded.length, list);
 	});
 
 	/** Ricerca e filtri finiscono nell'URL; il server risponde con lo scaffale giusto. */
@@ -87,7 +83,7 @@
 			const { startViewSwitch } = await import('#lib/motion/view-switch.ts');
 			return await startViewSwitch(stage, asset('models/book-shelf.glb'), items, list ? 'list' : 'shelf');
 		} catch (error) {
-			report('volo tra scaffale ed elenco, il cambio è semplice', error);
+			report('shelf-to-list flight unavailable, the views simply swap', error);
 			return null;
 		}
 	}
@@ -140,7 +136,7 @@
 			({ warmWhenIdle }) => {
 				if (!left) stop = warmWhenIdle(asset('models/book-shelf.glb'), wanted);
 			},
-			report.bind(null, 'preparazione dei libri')
+			report.bind(null, 'preparing the books')
 		);
 		return () => {
 			left = true;
@@ -221,18 +217,34 @@
 		const params = writeCriteria(data.criteria).toString();
 		void goto(params ? resolve(`/?${params}`) : resolve('/'), { state: {}, shallow: true, replace: true });
 		// Prima si vede lo scaffale, poi il libro ne esce.
-		setTimeout(() => void view?.openById?.(id), 1400);
+		setTimeout(() => void view?.openById?.(id), 2300);
 	}
 
-	function queueNeighbour(by: 1 | -1): void {
+	async function neighbour(by: 1 | -1): Promise<OpenedBook | null> {
 		const at = items.findIndex(({ book }) => book.id === opened?.book.id);
-		next = items[at + by]?.book.id ?? null;
+		const next = items[at + by];
+		return (next && (await view?.bring?.(next.book.id))) ?? null;
+	}
+
+	/** Cambia il libro in mano; nella cronologia prende il posto di quello di prima. */
+	function passTo(next: OpenedBook): void {
+		opened = next;
+		const id = next.book.id;
+		const address = resolve(`/?${bookParams(data.criteria, id)}`);
+		void goto(address, { state: { book: id }, shallow: true, replace: true });
+	}
+
+	/** Il libro è tornato: lo scaffale lo ridisegna nello stesso istante in cui il volo lo lascia. */
+	async function comeBack(id: string, source: HTMLElement): Promise<void> {
+		away = away.filter((other) => other !== id);
+		await tick();
+		source.dispatchEvent(new Event('dorso:book-return', { bubbles: true }));
 	}
 
 	async function closeBook(): Promise<void> {
 		const source = opened?.source;
 		opened = null;
-		flying = false;
+		away = [];
 		await tick();
 		source?.focus({ preventScroll: true });
 		// Il canvas del volo è appena sparito: ridisegna lo scaffale nello stesso paint,
@@ -243,15 +255,12 @@
 			named = false;
 			history.back();
 		}
-		const id = next;
-		next = null;
-		if (id !== null) setTimeout(() => void view?.openById?.(id), 120);
 	}
 </script>
 
 <svelte:head>
-	<title>Catalogo — {LIBRARY.name}</title>
-	<meta name="description" content="Cerca un libro sugli scaffali della {LIBRARY.name}." />
+	<title>{TEXT.title}</title>
+	<meta name="description" content={TEXT.description} />
 </svelte:head>
 
 <svelte:window
@@ -262,7 +271,7 @@
 
 <div class="page">
 	<main class:list>
-		<h1 class="sr-only">Catalogo della {LIBRARY.name}</h1>
+		<h1 class="sr-only">{TEXT.heading}</h1>
 
 		<div class="top" bind:this={top}>
 			<SearchBar bind:value={search} {resultText}>
@@ -293,15 +302,13 @@
 					shelfDrawn?.();
 					openLinked();
 				}}
-				openId={flying ? (opened?.book.id ?? null) : null}
+				{away}
 				locked={opened !== null || menuOpen || arrival !== 'none'}
 				onopen={openBook}
 				onneedmore={() => void loadMore()}
 			/>
 		{/if}
 	</main>
-
-	<Footer />
 </div>
 
 <canvas class="stage" bind:this={stage} aria-hidden="true"></canvas>
@@ -311,10 +318,12 @@
 		bind:this={modal}
 		{opened}
 		ontakeoff={() => {
-			flying = true;
+			if (opened) away = [...away, opened.book.id];
 		}}
 		onclosed={() => void closeBook()}
-		onneighbour={queueNeighbour}
+		{neighbour}
+		onpass={passTo}
+		onreturned={(id: string, source: HTMLElement) => void comeBack(id, source)}
 	/>
 {/if}
 
@@ -355,8 +364,8 @@
 		mask-image: linear-gradient(
 			90deg,
 			transparent var(--cut, 0),
-			#000 calc(var(--cut, 0px) + var(--soft, 0px)),
-			#000 calc(100% - var(--cut, 0px) - var(--soft, 0px)),
+			#000 var(--cut, 0),
+			#000 calc(100% - var(--cut, 0px)),
 			transparent calc(100% - var(--cut, 0px))
 		);
 	}

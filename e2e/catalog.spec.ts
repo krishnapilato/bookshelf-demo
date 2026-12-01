@@ -15,28 +15,28 @@ import {
 test('the opening shelf shows the 50 newest books, not the whole catalog', async ({ page }) => {
 	await page.goto('/');
 	await expect(spines(page)).toHaveCount(OPENING_BOOKS);
-	await expect(page.getByText('Gli ultimi libri arrivati in biblioteca.')).toBeVisible();
+	await expect(page.getByText('The latest books to reach the library.')).toBeVisible();
 });
 
 test('typing searches the whole catalog and puts the search in the URL', async ({ page }) => {
 	await page.goto('/');
-	await page.getByRole('searchbox', { name: 'Cerca per titolo o autore' }).fill('giardino di putignano');
+	await page.getByRole('searchbox', { name: 'Search by title or author' }).fill('garden at fernhollow');
 
-	await expect(page).toHaveURL(/\?q=giardino\+di\+putignano$/);
-	await expect(page.getByText('1 libro trovato.')).toBeVisible();
+	await expect(page).toHaveURL(/\?q=garden\+at\+fernhollow$/);
+	await expect(page.getByText('1 book found.')).toBeVisible();
 	await expect(spines(page)).toHaveCount(1);
-	await expect(spine(page, 'Il giardino di Putignano')).toBeVisible();
+	await expect(spine(page, 'The Garden at Fernhollow')).toBeVisible();
 });
 
-test('a search with no results invites the visitor to call', async ({ page }) => {
+test('a search with no results invites the visitor to ask', async ({ page }) => {
 	await page.goto('/?q=zzzzqqq');
-	await expect(page.getByText('Nessun libro trovato. Chiedi al banco: lo cerchiamo per te.')).toBeVisible();
+	await expect(page.getByText('No books found. Ask at the desk and we will look for you.')).toBeVisible();
 	await expect(spines(page)).toHaveCount(0);
 });
 
 test('a shared link opens the same shelf, already filtered by the server', async ({ page }) => {
-	await page.goto('/?genere=Cucina&lettera=C');
-	await expect(page.getByRole('button', { name: 'Filtri: Cucina · Autori in C' })).toBeVisible();
+	await page.goto('/?genre=Cooking&letter=C');
+	await expect(page.getByRole('button', { name: 'Filters: Cooking · Authors in C' })).toBeVisible();
 	const labels = await spines(page).evaluateAll((els) =>
 		els.map((el) => el.getAttribute('aria-label') ?? '')
 	);
@@ -45,23 +45,23 @@ test('a shared link opens the same shelf, already filtered by the server', async
 });
 
 test('the shelf never talks about availability: every book on it can be taken home', async ({ page }) => {
-	await page.goto('/?genere=Cucina&stato=In+prestito');
-	await expect(page.getByRole('button', { name: 'Filtri: Cucina' })).toBeVisible();
-	await expect(page.getByText(/disponib|prestito|rientro/i)).toHaveCount(0);
+	await page.goto('/?genre=Cooking&status=On+loan');
+	await expect(page.getByRole('button', { name: 'Filters: Cooking' })).toBeVisible();
+	await expect(page.getByText(/available|on loan|due back/i)).toHaveCount(0);
 	const labels = await spines(page).evaluateAll((els) =>
 		els.map((el) => el.getAttribute('aria-label') ?? '')
 	);
-	for (const label of labels) expect(label).not.toMatch(/disponib|prestito/i);
+	for (const label of labels) expect(label).not.toMatch(/available|on loan/i);
 });
 
 test('filters change the URL and can be reset back to the opening shelf', async ({ page }) => {
 	await page.goto('/');
-	await chooseFilter(page, 'Genere', 'Cucina');
-	await expect(page).toHaveURL(/genere=Cucina/);
-	await expect(page.getByText(/libri trovati/)).toBeVisible();
+	await chooseFilter(page, 'Genre', 'Cooking');
+	await expect(page).toHaveURL(/genre=Cooking/);
+	await expect(page.getByText(/books found/)).toBeVisible();
 
-	await page.getByRole('button', { name: /^Filtri:/ }).click();
-	await page.getByRole('button', { name: 'Azzera filtri' }).click();
+	await page.getByRole('button', { name: /^Filters:/ }).click();
+	await page.getByRole('button', { name: 'Clear filters' }).click();
 	await expect(page).toHaveURL(`${ORIGIN}/`);
 	await expect(spines(page)).toHaveCount(OPENING_BOOKS);
 });
@@ -70,12 +70,14 @@ test('the letter filter shelves by surname like a real library, and disables emp
 	page
 }) => {
 	await page.goto('/');
-	await page.getByRole('button', { name: /^Filtri:/ }).click();
-	await page.getByRole('menuitem', { name: /Lettera dell’autore/ }).click();
-	await expect(page.getByRole('menuitemradio', { name: 'Autori con il cognome in X' })).toBeDisabled();
-	await page.getByRole('menuitemradio', { name: 'Autori con il cognome in C' }).click();
+	await page.getByRole('button', { name: /^Filters:/ }).click();
+	await page.getByRole('menuitem', { name: /Author’s initial/ }).click();
+	await expect(
+		page.getByRole('menuitemradio', { name: 'Authors whose surname starts with X' })
+	).toBeDisabled();
+	await page.getByRole('menuitemradio', { name: 'Authors whose surname starts with C' }).click();
 
-	await expect(page.getByRole('button', { name: 'Filtri: Autori in C' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Filters: Authors in C' })).toBeVisible();
 	const authors = await spines(page).evaluateAll((els) =>
 		els.map((el) => (el.getAttribute('aria-label') ?? '').split(', ')[1]?.split('. ')[0] ?? '')
 	);
@@ -87,9 +89,9 @@ test('scrolling to the end of a long shelf brings the next books', async ({ page
 	// Più stretto di un monitor largo: lì i primi 48 dorsi arrivano a meno di 600 px dalla fine e lo
 	// scaffale, giustamente, carica i successivi prima ancora che si scorra.
 	await page.setViewportSize({ width: 1024, height: 720 });
-	await page.goto('/?lettera=C');
+	await page.goto('/?letter=C');
 	await expect(spines(page)).toHaveCount(PAGE_SIZE);
-	await expect(page.getByText(/scorri lo scaffale per vederli tutti/)).toBeVisible();
+	await expect(page.getByText(/scroll the shelf to see them all/)).toBeVisible();
 
 	await shelf(page)
 		.locator('.scroller')
@@ -100,18 +102,18 @@ test('scrolling to the end of a long shelf brings the next books', async ({ page
 });
 
 test('an open book has nothing to fill in: it opens, and it closes', async ({ page }) => {
-	await (await findBook(page, 'Il quaderno blu')).click();
+	await (await findBook(page, 'The Blue Notebook')).click();
 
 	const dialog = bookDialog(page);
 	await expect(dialog).toBeVisible();
-	await expect(dialog.getByRole('heading', { name: /^Il quaderno blu,/ })).toBeAttached();
-	await expect(dialog.getByRole('button', { name: 'Chiudi la scheda' })).toBeAttached();
+	await expect(dialog.getByRole('heading', { name: /^The Blue Notebook,/ })).toBeAttached();
+	await expect(dialog.getByRole('button', { name: 'Put the book back' })).toBeAttached();
 	await expect(dialog.getByRole('textbox')).toHaveCount(0);
 	await expect(dialog.getByRole('link')).toHaveCount(0);
 });
 
 test('Esc closes the book and puts focus back on its spine', async ({ page }) => {
-	const book = await findBook(page, 'Il tram delle sei');
+	const book = await findBook(page, 'The Six O’Clock Tram');
 	await book.click();
 	await expect(bookDialog(page)).toBeVisible();
 
@@ -125,7 +127,7 @@ test('Esc closes the book and puts focus back on its spine', async ({ page }) =>
 });
 
 test('while a book is open, Tab never reaches the page behind it', async ({ page }) => {
-	await (await findBook(page, 'Le case basse')).click();
+	await (await findBook(page, 'The Low Houses')).click();
 	await expect(bookDialog(page)).toBeVisible();
 
 	for (let i = 0; i < 12; i++) {
@@ -151,17 +153,17 @@ test.describe('the URL cannot be turned against the page', () => {
 			dialogs++;
 		});
 		const attack = '<img src=x onerror=alert(1)>';
-		await page.goto(`/?q=${encodeURIComponent(attack)}&lettera=ZZ&anno=../../etc&genere=<b>`);
+		await page.goto(`/?q=${encodeURIComponent(attack)}&letter=ZZ&year=../../etc&genre=<b>`);
 
 		await expect(page.getByRole('searchbox')).toHaveValue(attack);
-		await expect(page.getByRole('button', { name: 'Filtri: nessuno attivo' })).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Filters: none active' })).toBeVisible();
 		await expect(page.locator('img[src="x"]')).toHaveCount(0);
 		expect(dialogs).toBe(0);
 	});
 
 	test('the books endpoint clamps the offset and returns only matching books', async ({ request }) => {
 		for (const offset of ['-5', 'abc', '999999999']) {
-			const response = await request.get(`/libri?lettera=C&da=${offset}`);
+			const response = await request.get(`/libri?letter=C&da=${offset}`);
 			expect(response.status()).toBe(200);
 			const { books, total } = (await response.json()) as { books: { author: string }[]; total: number };
 			expect(total).toBeGreaterThan(PAGE_SIZE);
@@ -174,7 +176,7 @@ test.describe('the URL cannot be turned against the page', () => {
 });
 
 test('the 3D book lands in its place in the sheet', async ({ page }) => {
-	const book = await findBook(page, 'Il tram delle sei');
+	const book = await findBook(page, 'The Six O’Clock Tram');
 	await expect(page.locator('.books.in-3d')).toBeAttached({ timeout: 15_000 });
 	await book.click();
 	const dialog = bookDialog(page);
@@ -211,12 +213,12 @@ test('the shelf behaves like an app: no accidental selection or browser menu', a
 
 test('the genre list is complete and scrolls by itself, never the whole menu', async ({ page }) => {
 	await page.goto('/');
-	const trigger = page.getByRole('button', { name: /^Filtri:/ });
+	const trigger = page.getByRole('button', { name: /^Filters:/ });
 	await expect(async () => {
 		if ((await trigger.getAttribute('aria-expanded')) !== 'true') await trigger.click();
 		await expect(trigger).toHaveAttribute('aria-expanded', 'true', { timeout: 500 });
 	}).toPass();
-	const menu = page.getByRole('menu', { name: 'Filtri' });
+	const menu = page.getByRole('menu', { name: 'Filters' });
 	const scrolls = (selector: string) =>
 		page
 			.locator(selector)
@@ -226,13 +228,13 @@ test('the genre list is complete and scrolls by itself, never the whole menu', a
 	await expect(menu.getByRole('menuitem')).toHaveCount(3);
 	await expect.poll(() => scrolls('.menu .pane')).toBeLessThanOrEqual(0);
 
-	await menu.getByRole('menuitem', { name: /Genere/ }).click();
-	await expect(page.getByRole('menuitemradio', { name: 'Viaggi' })).toHaveCount(1);
+	await menu.getByRole('menuitem', { name: /Genre/ }).click();
+	await expect(page.getByRole('menuitemradio', { name: 'Travel' })).toHaveCount(1);
 	const values = page.locator('.menu .pane').nth(1);
 	await values.evaluate((el) => {
 		el.scrollTop = el.scrollHeight;
 	});
-	await page.getByRole('button', { name: 'Genere', exact: true }).click();
+	await page.getByRole('button', { name: 'Genre', exact: true }).click();
 	await expect(menu.getByRole('menuitem').first()).toBeInViewport();
 	await expect(menu.getByRole('menuitem').last()).toBeInViewport();
 	expect(await menu.evaluate((el) => el.scrollTop)).toBe(0);
@@ -242,12 +244,12 @@ test('the filter menu always reopens at its first level, without sliding back fr
 	page
 }) => {
 	await page.goto('/');
-	const trigger = page.getByRole('button', { name: /^Filtri:/ });
+	const trigger = page.getByRole('button', { name: /^Filters:/ });
 	await expect(async () => {
 		if ((await trigger.getAttribute('aria-expanded')) !== 'true') await trigger.click();
 		await expect(trigger).toHaveAttribute('aria-expanded', 'true', { timeout: 500 });
 	}).toPass();
-	await page.getByRole('menuitem', { name: /Anno di edizione/ }).click();
+	await page.getByRole('menuitem', { name: /Year of publication/ }).click();
 	await expect(page.locator('.track')).toHaveClass(/showing-options/);
 
 	await trigger.click();

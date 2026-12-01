@@ -5,8 +5,8 @@ test('the search field and the result line fit the screen, even on a small phone
 	await page.goto('/');
 	const viewport = page.viewportSize()?.width ?? 0;
 	for (const locator of [
-		page.getByRole('searchbox', { name: 'Cerca per titolo o autore' }),
-		page.getByText('Gli ultimi libri arrivati in biblioteca.')
+		page.getByRole('searchbox', { name: 'Search by title or author' }),
+		page.getByText('The latest books to reach the library.')
 	]) {
 		const box = await locator.boundingBox();
 		expect(box?.x).toBeGreaterThanOrEqual(0);

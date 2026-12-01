@@ -7,6 +7,7 @@
 	import { useEventListener, watch } from 'runed';
 	import type { ShelfItem } from '#lib/catalog/shelf.ts';
 	import { leaveInTurn, visibleIn } from '#lib/motion/leave.ts';
+	import { TEXT } from '#lib/text.ts';
 	import Book from './Book.svelte';
 
 	interface Props {
@@ -51,10 +52,17 @@
 	useEventListener(() => scroller, 'scroll', loadMoreIfNearEnd, { passive: true });
 </script>
 
-<section class="list" aria-label="Elenco">
+<section class="list" aria-label={TEXT.list}>
 	<!-- Senza niente da premere dentro, è l'elenco stesso che si raggiunge e si scorre da tastiera. -->
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-	<div class="scroller" data-part="list" role="group" aria-label="Libri" tabindex="0" bind:this={scroller}>
+	<div
+		class="scroller"
+		data-part="list"
+		role="group"
+		aria-label={TEXT.books}
+		tabindex="0"
+		bind:this={scroller}
+	>
 		{#if items.length > 0}
 			<ul class:arriving>
 				{#each items as item, index (item.book.id)}
@@ -150,9 +158,9 @@
 		border-radius: 1px;
 	}
 
-	/* A questa grandezza le scritte sarebbero illeggibili: resta il colore della tela. */
+	/* A questa grandezza le scritte sarebbero illeggibili: resta il colore della tela, e il browser non le impagina. */
 	.place :global(.mini .label) {
-		visibility: hidden;
+		display: none;
 	}
 
 	.text {

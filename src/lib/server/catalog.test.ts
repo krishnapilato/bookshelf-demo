@@ -10,9 +10,9 @@ const search = (query: string, offset = 0, limit = PAGE_SIZE) =>
 	searchCatalog({ query, filters: noFilters() }, offset, limit);
 
 describe('mock catalog', () => {
-	it('shows only the 8,201 books that can be taken home now, never those on loan', () => {
-		expect(everything.total).toBe(8_201);
-		expect(new Set(books.map((b) => b.id)).size).toBe(8_201);
+	it('shows only the 8,276 books that can be taken home now, never those on loan', () => {
+		expect(everything.total).toBe(8_276);
+		expect(new Set(books.map((b) => b.id)).size).toBe(8_276);
 		for (const book of books) expect(book.dueBack, book.id).toBeNull();
 		expect(books.some((book) => book.id === 'n-14')).toBe(false);
 	});
@@ -50,25 +50,25 @@ describe('openingShelf', () => {
 
 describe('searchCatalog', () => {
 	it('ignores accents and case, in title and author', async () => {
-		const { books: found } = await search('CALO');
-		expect(found.map((b) => b.title)).toContain('Le feste patronali');
-		for (const book of found) expect(normalize(`${book.title} ${book.author}`)).toContain('calo');
+		const { books: found } = await search('BERARD');
+		expect(found.map((b) => b.title)).toContain('Midsummer Fairs');
+		for (const book of found) expect(normalize(`${book.title} ${book.author}`)).toContain('berard');
 	});
 
 	it('puts titles that start with the words first, then title matches, then authors', async () => {
-		const { books: found } = await search('ritorno', 0, 2000);
-		const firstAuthorOnly = found.findIndex((b) => !normalize(b.title).includes('ritorno'));
-		const lastTitleMatch = found.findLastIndex((b) => normalize(b.title).includes('ritorno'));
-		expect(normalize(found[0]?.title ?? '')).toMatch(/^ritorno/);
+		const { books: found } = await search('return', 0, 2000);
+		const firstAuthorOnly = found.findIndex((b) => !normalize(b.title).includes('return'));
+		const lastTitleMatch = found.findLastIndex((b) => normalize(b.title).includes('return'));
+		expect(normalize(found[0]?.title ?? '')).toMatch(/^return/);
 		if (firstAuthorOnly !== -1) expect(lastTitleMatch).toBeLessThan(firstAuthorOnly);
 	});
 
 	it('pages through every result exactly once', async () => {
-		const { total } = await search('il');
+		const { total } = await search('the');
 		expect(total).toBeGreaterThan(PAGE_SIZE * 3);
 		const seen = new Set<string>();
 		for (let offset = 0; offset < total; offset += PAGE_SIZE) {
-			const page = await search('il', offset);
+			const page = await search('the', offset);
 			expect(page.total).toBe(total);
 			for (const book of page.books) seen.add(book.id);
 		}
@@ -82,7 +82,7 @@ describe('searchCatalog', () => {
 			500
 		);
 		const surnames = shelf.map((b) => normalize(b.author.split(' ').at(-1) ?? ''));
-		expect(surnames).toStrictEqual(surnames.toSorted((a, b) => a.localeCompare(b, 'it')));
+		expect(surnames).toStrictEqual(surnames.toSorted((a, b) => a.localeCompare(b, 'en')));
 		for (const book of shelf) expect(authorLetter(book)).toBe('C');
 	});
 

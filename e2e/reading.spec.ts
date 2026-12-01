@@ -4,7 +4,7 @@ import { bookDialog, spines } from './helpers.ts';
 /** Il libro è arrivato in mano: solo da qui si può aprire. */
 async function inHand(page: Page): Promise<Locator> {
 	await expect(page.locator('.tools:not([inert])')).toBeAttached({ timeout: 30_000 });
-	return bookDialog(page).getByRole('button', { name: 'Apri il libro' });
+	return bookDialog(page).getByRole('button', { name: 'Open the book' });
 }
 
 // Senza scheda grafica il 3D lo disegna il processore: aprire un libro richiede qualche secondo.
@@ -22,11 +22,11 @@ test('a tap opens the book, the arrows turn the pages, and Esc puts it back', as
 	if (!place) throw new Error('il libro non ha un posto');
 	await page.mouse.click(place.x + place.width * 0.55, place.y + place.height / 2);
 	const spoken = bookDialog(page).locator('[aria-live]');
-	await expect(spoken).toContainText('Frontespizio');
+	await expect(spoken).toContainText('Title page');
 	await page.keyboard.press('ArrowRight');
-	await expect(spoken).toContainText('Scheda della biblioteca');
+	await expect(spoken).toContainText('Library card');
 	await page.keyboard.press('ArrowLeft');
-	await expect(spoken).toContainText('Frontespizio');
+	await expect(spoken).toContainText('Title page');
 	await page.keyboard.press('Home');
 	await expect(open).toBeAttached();
 
@@ -43,8 +43,8 @@ test('the keyboard opens the book too, and its controls show only then', async (
 	const open = await inHand(page);
 	await open.focus();
 	await page.keyboard.press('Enter');
-	await expect(bookDialog(page).getByRole('button', { name: 'Chiudi il libro' })).toBeAttached();
-	await bookDialog(page).getByRole('button', { name: 'Pagina dopo' }).press('Enter');
+	await expect(bookDialog(page).getByRole('button', { name: 'Close the book' })).toBeAttached();
+	await bookDialog(page).getByRole('button', { name: 'Next page' }).press('Enter');
 	await expect(bookDialog(page).locator('[aria-live]')).toContainText('Ex libris');
 });
 
@@ -55,12 +55,12 @@ test('an open book has its own address: the back button closes it, and the link 
 	await expect(page.locator('.books.in-3d')).toBeVisible({ timeout: 20_000 });
 	await spines(page).nth(2).click();
 	await inHand(page);
-	await expect(page).toHaveURL(/libro=/);
+	await expect(page).toHaveURL(/book=/);
 	const link = page.url();
 	const title = await bookDialog(page).getByRole('heading').textContent();
 	await page.goBack();
 	await expect(bookDialog(page)).toHaveCount(0, { timeout: 20_000 });
-	await expect(page).not.toHaveURL(/libro=/);
+	await expect(page).not.toHaveURL(/book=/);
 
 	await page.goto(link);
 	await inHand(page);
@@ -76,7 +76,7 @@ test('the next book on the shelf opens without going back to it', async ({ page 
 	await page.keyboard.press('PageDown');
 	await expect(bookDialog(page).getByRole('heading')).not.toHaveText(first ?? '', { timeout: 20_000 });
 	await inHand(page);
-	await expect(page).toHaveURL(/libro=/);
+	await expect(page).toHaveURL(/book=/);
 });
 
 test('the close button is on top of everything, whether the book is open or not', async ({
@@ -92,10 +92,10 @@ test('the close button is on top of everything, whether the book is open or not'
 			const place = await page.locator('.slot').boundingBox();
 			if (!place) throw new Error('il libro non ha un posto');
 			await page.touchscreen.tap(place.x + place.width / 2, place.y + place.height / 2);
-			await expect(bookDialog(page).locator('[aria-live]')).toContainText('Frontespizio');
+			await expect(bookDialog(page).locator('[aria-live]')).toContainText('Title page');
 		}
 		// Un tocco vero, dove sta il pulsante: se qualcosa lo copre, lo riceve quello.
-		const close = await bookDialog(page).getByRole('button', { name: 'Chiudi la scheda' }).boundingBox();
+		const close = await bookDialog(page).getByRole('button', { name: 'Put the book back' }).boundingBox();
 		if (!close) throw new Error('il pulsante non si vede');
 		await page.touchscreen.tap(close.x + close.width / 2, close.y + close.height / 2);
 		await expect(bookDialog(page)).toHaveCount(0, { timeout: 25_000 });

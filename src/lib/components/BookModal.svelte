@@ -11,11 +11,12 @@
 	import Close from '~icons/material-symbols/close-rounded';
 	import { SPREADS, spreadText } from '#lib/catalog/pages.ts';
 	import type { OpenedBook } from '#lib/catalog/shelf.ts';
-	import { flyBack, flyIn, openSheet } from '#lib/motion/book-flight.ts';
+	import { flyBack, flyIn, giveWay, openSheet, passShadow } from '#lib/motion/book-flight.ts';
 	import { BookHand } from '#lib/motion/book-hand.svelte.ts';
 	import { feel } from '#lib/motion/feel.ts';
 	import type { Flight3D } from '#lib/shelf3d/held-book.ts';
 	import { report } from '#lib/report.ts';
+	import { TEXT } from '#lib/text.ts';
 	import Book from './Book.svelte';
 
 	interface Props {
@@ -23,11 +24,15 @@
 		/** Il libro lascia lo scaffale: da qui in poi lo disegna il volo. */
 		ontakeoff: () => void;
 		onclosed: () => void;
-		/** Un colpo di lato: dopo questo, il libro accanto. */
-		onneighbour: (by: 1 | -1) => void;
+		/** Il libro accanto, già in vista sullo scaffale; null se non c'è. */
+		neighbour: (by: 1 | -1) => Promise<OpenedBook | null>;
+		/** Il libro accanto prende il posto di questo. */
+		onpass: (next: OpenedBook) => void;
+		/** Il libro di prima è tornato tra gli altri. */
+		onreturned: (id: string, source: HTMLElement) => void;
 	}
 
-	let { opened, ontakeoff, onclosed, onneighbour }: Props = $props();
+	let { opened, ontakeoff, onclosed, neighbour, onpass, onreturned }: Props = $props();
 	const { book, spine, source, shelfFontSize } = $derived(opened);
 
 	const PAGES = SPREADS - 1;
@@ -46,6 +51,9 @@
 	let flight3dFailed = $state(false);
 
 	let closing = false;
+	/** Il passaggio al libro accanto, e i libri che stanno ancora tornando. */
+	let passing: Promise<void> | null = null;
+	const returning: Promise<void>[] = [];
 	let mountGeneration = 0;
 
 	/** Senza 3D si vede solo il dorso, sdraiato: riempie la larghezza, o mezza altezza se è molto spesso. */
@@ -77,10 +85,7 @@
 			return left + width / 2;
 		},
 		onclose: () => void close(),
-		onneighbour: (by) => {
-			onneighbour(by);
-			void close();
-		}
+		onneighbour: (by) => void pass(by)
 	});
 
 	/** Finché nessuno lo apre, ogni tanto la copertina si solleva e ricade: il libro si apre. */
@@ -99,6 +104,8 @@
 		else flight?.shut();
 	}
 
+	const PASS_AFTER_MS = 180;
+
 	/** Verso il libro accanto, da tastiera. */
 	const NEIGHBOURS: Record<string, 1 | -1> = { PageDown: 1, PageUp: -1 };
 
@@ -114,8 +121,7 @@
 		const beside = NEIGHBOURS[event.key];
 		if (beside && inHand) {
 			event.preventDefault();
-			onneighbour(beside);
-			void close();
+			void pass(beside);
 			return;
 		}
 		const step = ARROWS[event.key];
@@ -146,12 +152,61 @@
 		};
 	}
 
-	export async function close(): Promise<void> {
+	/** Il libro accanto esce mentre questo rientra: la scheda resta aperta. */
+	function pass(by: 1 | -1): Promise<void> {
+		passing ??= passTo(by).finally(() => {
+			passing = null;
+		});
+		return passing;
+	}
+
+	async function passTo(by: 1 | -1): Promise<void> {
+		if (closing || !inHand || !slot || !shadow) return;
+		const next = await neighbour(by);
+		if (!next) return;
+		const leaving = flight;
+		const from = { id: book.id, source };
+		inHand = false;
+		if (leaving) {
+			await leaving.shutFully();
+			const back = giveWay(leaving, from.source, slot).then(() => {
+				onreturned(from.id, from.source);
+			});
+			returning.push(back);
+			passShadow(shadow);
+			// Prima si vede lui allontanarsi, poi l'altro arrivare.
+			await new Promise((done) => setTimeout(done, PASS_AFTER_MS));
+		} else onreturned(from.id, from.source);
+		page = null;
+		onpass(next);
+		await tick();
+		await takeOff();
+	}
+
+	/** Il libro lascia lo scaffale e arriva in mano. */
+	async function takeOff(): Promise<void> {
+		const generation = ++mountGeneration;
+		const prepared = await prepareFlight();
 		const parts = flightParts();
-		if (closing || !parts) return;
+		if (generation !== mountGeneration || !parts) {
+			prepared?.dispose();
+			return;
+		}
+		flight = prepared;
+		void flyIn({ ...parts, flight }).then(() => {
+			inHand = generation === mountGeneration && !closing;
+		});
+		ontakeoff();
+	}
+
+	export async function close(): Promise<void> {
+		if (closing) return;
 		closing = true;
 		inHand = false;
-		if (flight || !opened.shelf3d || flight3dFailed) await flyBack(parts);
+		await passing;
+		const parts = flightParts();
+		if (!parts) return;
+		if (flight || !opened.shelf3d || flight3dFailed) await Promise.all([flyBack(parts), ...returning]);
 		dialog?.close();
 		onclosed();
 	}
@@ -171,30 +226,20 @@
 				feel
 			);
 		} catch (error) {
-			report('volo 3D del libro, vola il dorso piatto', error);
+			report('3D flight unavailable, the flat spine flies instead', error);
 			flight3dFailed = true;
 			return null;
 		}
 	}
 
 	onMount(() => {
-		const generation = ++mountGeneration;
 		dialog?.showModal();
 		void (async () => {
 			await tick();
 			const parts = flightParts();
 			if (!parts) return;
 			const sheet = openSheet(parts);
-			const prepared = await prepareFlight();
-			if (generation !== mountGeneration || closing) {
-				prepared?.dispose();
-				return;
-			}
-			flight = prepared;
-			void flyIn({ ...parts, flight }).then(() => {
-				inHand = generation === mountGeneration;
-			});
-			ontakeoff();
+			await takeOff();
 			sheet.reveal();
 		})();
 		return () => {
@@ -276,16 +321,16 @@
 	{#if in3d && flight}
 		<div class="tools" inert={!inHand}>
 			{#if page !== null}
-				<button type="button" onclick={() => flight?.turnPage(-1)}>Pagina prima</button>
+				<button type="button" onclick={() => flight?.turnPage(-1)}>{TEXT.book.before}</button>
 			{/if}
-			<button type="button" onclick={toggle}>{page === null ? 'Apri il libro' : 'Chiudi il libro'}</button>
+			<button type="button" onclick={toggle}>{page === null ? TEXT.book.open : TEXT.book.shut}</button>
 			{#if page !== null && page < PAGES}
-				<button type="button" onclick={() => flight?.turnPage(1)}>Pagina dopo</button>
+				<button type="button" onclick={() => flight?.turnPage(1)}>{TEXT.book.after}</button>
 			{/if}
 		</div>
 	{/if}
 
-	<button type="button" class="close" onclick={close} aria-label="Chiudi la scheda">
+	<button type="button" class="close" onclick={close} aria-label={TEXT.book.close}>
 		<Close aria-hidden="true" />
 	</button>
 </dialog>

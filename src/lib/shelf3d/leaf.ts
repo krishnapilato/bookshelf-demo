@@ -1,9 +1,9 @@
 /** Un foglio di carta: due facce stampate, una forma che si curva, e l'ombra dei fogli vicini. */
 import * as THREE from 'three';
-import { sheetShape, wedgeLight, type Hinge } from './reading.ts';
+import { curled, sheetShape, wedgeLight, type Hinge } from './reading.ts';
 
 const STEPS = 22;
-const ROWS = 2;
+const ROWS = 12;
 const JOINT_STEPS = 10;
 /** Quanto disegno prende il nastro, che è stretto. */
 const JOINT_SHARE = 0.12;
@@ -45,6 +45,15 @@ function paper({ map, color }: Face, side: THREE.Side): THREE.MeshStandardMateri
 		emissiveIntensity: GLOW
 	});
 }
+
+/** Dà a un foglio il colore della sua carta. */
+function dye({ material }: THREE.Mesh, color: THREE.Color): void {
+	const sheet = material as THREE.MeshStandardMaterial;
+	sheet.color.copy(color);
+	sheet.emissive.copy(color).multiply(WARMTH);
+}
+
+const WARMTH = new THREE.Color(1, 0.96, 0.88);
 
 /** Quanta luce arriva, colonna per colonna, tra due fogli aperti di così. */
 function light(geometry: THREE.BufferGeometry, gap: number): void {
@@ -90,15 +99,16 @@ export class Joint {
 		this.geometry.computeVertexNormals();
 	}
 
-	dispose(): void {
-		this.geometry.dispose();
-		(this.mesh.material as THREE.Material).dispose();
+	tint(color: THREE.Color): void {
+		dye(this.mesh, color);
 	}
 }
 
 export class Leaf {
 	readonly meshes: readonly [THREE.Mesh, THREE.Mesh];
 	private readonly shape = new THREE.PlaneGeometry(1, 1, STEPS, ROWS);
+	/** La forma che ha adesso: se non cambia, non si rifà. */
+	private state = '';
 
 	constructor(recto: Face, verso: Face) {
 		this.meshes = [
@@ -120,13 +130,18 @@ export class Leaf {
 		above: number,
 		below: number
 	): void {
+		const state = [hinge.angle, hinge.bend, hinge.curl, cover, length, above, below].join();
+		if (state === this.state) return;
+		this.state = state;
 		const position = this.shape.getAttribute('position');
 		const points = sheetShape(hinge, length, STEPS, cover);
 		const shift = lift * Math.cos(hinge.angle);
 		for (let row = 0; row <= ROWS; row++) {
 			const y = top + ((bottom - top) * row) / ROWS;
-			for (const [column, { out, back }] of points.entries()) {
-				position.setXYZ(row * (STEPS + 1) + column, out + shift, y, -back);
+			for (const [column, flat] of points.entries()) {
+				const at = hinge.curl > 0.002 ? curled(points, column, (y - bottom) / length, hinge, length) : null;
+				const { out, back } = at ?? flat;
+				position.setXYZ(row * (STEPS + 1) + column, out + shift, at ? bottom + at.up * length : y, -back);
 			}
 		}
 		position.needsUpdate = true;
@@ -135,11 +150,7 @@ export class Leaf {
 		light(this.meshes[1].geometry, below);
 	}
 
-	dispose(): void {
-		this.shape.dispose();
-		for (const mesh of this.meshes) {
-			mesh.geometry.dispose();
-			(mesh.material as THREE.Material).dispose();
-		}
+	tint(color: THREE.Color): void {
+		for (const mesh of this.meshes) dye(mesh, color);
 	}
 }

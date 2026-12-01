@@ -29,7 +29,7 @@ export interface Leg {
 }
 
 /** Nella scheda lo sguardo è all'altezza del centro del libro. */
-export const EYE_HEIGHT = 0;
+const EYE_HEIGHT = 0;
 /** Aperto, si guarda quasi di fronte, appena dall'alto: si leggono le due pagine. */
 const READING: Turn = { yaw: -1.5, pitch: 0.3 };
 /** Due pagine affiancate, rispetto all'altezza del libro; con un po' d'aria attorno. */

@@ -101,7 +101,7 @@ describe('wedgeLight', () => {
 describe('sheetShape', () => {
 	it('never stretches the paper', () => {
 		for (const bend of [-0.8, 0, 0.8]) {
-			const points = sheetShape({ angle: 1.3, speed: 0, bend }, 0.6, 24);
+			const points = sheetShape({ angle: 1.3, speed: 0, bend, curl: 0 }, 0.6, 24);
 			const length = points
 				.slice(1)
 				.reduce(
@@ -115,7 +115,7 @@ describe('sheetShape', () => {
 
 	it('never pierces the cover above it, however it bends', () => {
 		for (const cover of [0.02, 0.24, 0.8, 2]) {
-			const points = sheetShape({ angle: cover * 0.9, speed: 0, bend: 0.85 }, 1, 24, cover);
+			const points = sheetShape({ angle: cover * 0.9, speed: 0, bend: 0.85, curl: 0 }, 1, 24, cover);
 			for (const { out, back } of points.slice(1)) {
 				expect(Math.atan2(out, back)).toBeLessThanOrEqual(cover + 1e-9);
 			}
@@ -123,7 +123,9 @@ describe('sheetShape', () => {
 	});
 
 	it('lies on the right when closed and on the left when turned', () => {
-		expect(sheetShape({ angle: 0, speed: 0, bend: 0 }, 1, 24).at(-1)?.back).toBeGreaterThan(0.95);
-		expect(sheetShape({ angle: Math.PI, speed: 0, bend: 0 }, 1, 24).at(-1)?.back).toBeLessThan(-0.95);
+		expect(sheetShape({ angle: 0, speed: 0, bend: 0, curl: 0 }, 1, 24).at(-1)?.back).toBeGreaterThan(0.95);
+		expect(sheetShape({ angle: Math.PI, speed: 0, bend: 0, curl: 0 }, 1, 24).at(-1)?.back).toBeLessThan(
+			-0.95
+		);
 	});
 });

@@ -5,7 +5,7 @@ export const OPENING_BOOKS = 50;
 export const PAGE_SIZE = 48;
 
 export function shelf(page: Page): Locator {
-	return page.getByRole('region', { name: 'Scaffale' });
+	return page.getByRole('region', { name: 'Shelf' });
 }
 
 export function spines(page: Page): Locator {
@@ -28,7 +28,7 @@ export async function findBook(page: Page, title: string): Promise<Locator> {
 
 export async function chooseFilter(page: Page, filter: string, value: string): Promise<void> {
 	// Un clic arrivato prima che la pagina sia pronta non apre il menu: si riprova finché risulta aperto.
-	const trigger = page.getByRole('button', { name: /^Filtri:/ });
+	const trigger = page.getByRole('button', { name: /^Filters:/ });
 	await expect(async () => {
 		if ((await trigger.getAttribute('aria-expanded')) !== 'true') await trigger.click();
 		await expect(trigger).toHaveAttribute('aria-expanded', 'true', { timeout: 500 });

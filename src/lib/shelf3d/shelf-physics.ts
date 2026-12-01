@@ -19,13 +19,16 @@ const LEAN_DAMPING = 0.36;
 const UPRIGHT_PULL = 24;
 const UPRIGHT_DAMPING = 1;
 
-/** L'ondeggiare dello scorrimento: quanto conta l'accelerazione (rad per px/s²), la molla, il massimo. */
-const SWAY_PER_PUSH = 5.2e-5;
-const SWAY_PULL = 85;
-const SWAY_DAMPING = 0.3;
-const MAX_SWAY = 0.055;
+/**
+ * Lo scorrimento: quanto pendono i libri lo decide la velocità. Piano si vede appena, di corsa si sentono tirati
+ * indietro, e fermandosi vanno oltre. Pixel al secondo a cui pendono quasi tutto, e quanto.
+ */
+const SWAY_PACE = 3400;
+const MAX_SWAY = 0.17;
+const SWAY_PULL = 70;
+const SWAY_DAMPING = 0.26;
 /** La velocità dello scorrimento è a scatti: si guarda la sua media. */
-const SMOOTHING = 11;
+const SMOOTHING = 14;
 
 const STILL = 0.0006;
 
@@ -66,6 +69,11 @@ export class Sway {
 	private last: number | null = null;
 	private pace = 0;
 
+	/** Pixel al secondo, smorzati. */
+	get speed(): number {
+		return this.pace;
+	}
+
 	get angle(): number {
 		return this.wobble.angle;
 	}
@@ -75,16 +83,11 @@ export class Sway {
 		const pace = this.last === null || seconds <= 0 ? 0 : (position - this.last) / seconds;
 		this.last = position;
 		if (seconds <= 0) return true;
-		const before = this.pace;
 		this.pace += (pace - this.pace) * (1 - Math.exp(-seconds * SMOOTHING));
-		const push = (this.pace - before) / seconds;
-		this.wobble.speed -= push * SWAY_PER_PUSH * seconds * SWAY_PULL;
-		const moving = settle(this.wobble, 0, SWAY_PULL, SWAY_DAMPING, seconds);
-		if (Math.abs(this.wobble.angle) > MAX_SWAY) {
-			this.wobble.angle = Math.sign(this.wobble.angle) * MAX_SWAY;
-			this.wobble.speed = 0;
-		}
-		return moving || Math.abs(this.pace) > 1;
+		if (pace === 0 && Math.abs(this.pace) < 1) this.pace = 0;
+		const goal = this.pace === 0 ? 0 : -MAX_SWAY * Math.tanh(this.pace / SWAY_PACE);
+		const moving = settle(this.wobble, goal, SWAY_PULL, SWAY_DAMPING, seconds);
+		return moving || this.pace !== 0;
 	}
 }
 
@@ -100,19 +103,4 @@ export function tipped(pose: BookPose, angle: number): BookPose {
 		y: pose.y - (x * sin + y * cos - y),
 		roll: pose.roll + angle
 	};
-}
-
-/** In quanto un libro che non serve più esce di scena, e quanto arretra per passare dietro agli altri. */
-const LEAVE_MS = 760;
-const LEAVE_BACK = 150;
-
-/** Un libro che lascia lo scaffale: arretra, e scivola via dal lato più vicino. Null quando è uscito. */
-export function slidAway(pose: BookPose, width: number, ms: number): BookPose | null {
-	const t = ms / LEAVE_MS;
-	if (t >= 1) return null;
-	if (t <= 0) return pose;
-	const back = 1 - (1 - Math.min(1, t * 2.2)) ** 3;
-	const away = t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2;
-	const to = pose.x < width / 2 ? -pose.thickness * 3 : width + pose.thickness * 3;
-	return { ...pose, x: pose.x + (to - pose.x) * away, z: pose.z - LEAVE_BACK * back };
 }

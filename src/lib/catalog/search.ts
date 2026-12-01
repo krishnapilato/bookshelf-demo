@@ -2,6 +2,7 @@
  * La ricerca nel catalogo: solo conti, niente rete. La usano il server e la dimostrazione senza server (`demo/`),
  * quindi trovano le stesse cose nello stesso ordine.
  */
+import { LOCALE } from '#lib/text.ts';
 import type { Criteria } from './criteria.ts';
 import { genresInUse, lettersInUse, matchesFilters } from './filters.ts';
 import { authorLetter, normalize } from './format.ts';
@@ -69,7 +70,7 @@ export function searchIn(
 		.filter(({ book }) => matchesFilters(book, filters))
 		.map((entry) => ({ ...entry, rank: wanted ? relevance(entry.title, entry.author, wanted) : 0 }))
 		.filter(({ rank }) => rank >= 0)
-		.toSorted((a, b) => a.rank - b.rank || a.shelfMark.localeCompare(b.shelfMark, 'it'));
+		.toSorted((a, b) => a.rank - b.rank || a.shelfMark.localeCompare(b.shelfMark, LOCALE));
 	return {
 		books: hits.slice(offset, offset + limit).map(({ book }) => book),
 		total: hits.length
