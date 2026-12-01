@@ -19,13 +19,13 @@ forms, no cookies, no personal data. _Dorso_ is Italian for the spine of a book.
 **[Try it](https://krishnapilato.github.io/dorso-demo/)** — a demo with 10,000 invented books.
 
 <p align="center">
-  <a href="https://krishnapilato.github.io/dorso-demo/"><img src="docs/scaffale.gif" alt="A book leans out of the shelf and lands in hand at a three-quarter angle; then the shelf turns into a list" width="100%"></a>
+  <a href="https://krishnapilato.github.io/dorso-demo/"><img src="docs/scaffale.gif" alt="A book leaves the shelf, opens and goes back to its place; then a search pulls some books out and drops others in" width="100%"></a>
 </p>
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/scaffale.png" alt="The light wooden shelf with 3D book spines, search and filters"></td>
-    <td width="50%"><img src="docs/scheda.png" alt="A book in hand at a three-quarter angle: spine, cover and page edges"></td>
+    <td width="50%"><img src="docs/scaffale.png" alt="The oak shelf with 3D book spines, search and filters"></td>
+    <td width="50%"><img src="docs/scheda.png" alt="An open book: title page, a corner curling, the ribbon"></td>
   </tr>
   <tr>
     <td width="50%"><img src="docs/elenco.png" alt="The same books as a list: title, author and year"></td>
