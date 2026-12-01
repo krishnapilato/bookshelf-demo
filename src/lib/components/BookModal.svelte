@@ -439,8 +439,11 @@
 	}
 
 	/* Si chiude con Esc o con un clic fuori: il pulsante compare navigando da tastiera, e sempre dove si tocca. */
+
+	/* Sopra lo strato dei gesti: altrimenti il dito toccherebbe lui. */
 	.close {
 		position: fixed;
+		z-index: 3;
 		top: calc(16px + env(safe-area-inset-top));
 		right: calc(16px + env(safe-area-inset-right));
 		display: grid;

@@ -45,6 +45,8 @@ const FACING_UNTIL = 0.7;
 const HINT_MS = 620;
 /** Quanto è larga una pagina, rispetto all'altezza del libro. */
 const PAGE_WIDTH = 0.64;
+/** Quanto oltre le pagine si possono ancora prendere: la prospettiva le avvicina. */
+const AROUND = 1.2;
 /** La copertina si afferra dal bordo: più in qua, si gira il libro. */
 const COVER_EDGE = -0.42;
 
@@ -341,6 +343,9 @@ class HeldBook implements Flight3D {
 			if (!hit) return null;
 			return hit.edge ? 'cover' : 'book';
 		}
+		// Attorno al libro aperto non c'è niente da prendere: un tocco lì chiude la scheda.
+		const beside = Math.abs(x - seamX(pose)) > PAGE_WIDTH * pose.height * AROUND;
+		if (beside || Math.abs(y - pose.y) > (pose.height / 2) * AROUND) return null;
 		const { turned } = this.reading;
 		if (x >= seamX(pose)) return turned < LEAVES ? turned : null;
 		return turned > 0 ? turned - 1 : 'cover';

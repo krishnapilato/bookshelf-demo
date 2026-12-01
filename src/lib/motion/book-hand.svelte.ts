@@ -20,8 +20,9 @@ export interface HandParts {
 	onneighbour: (by: 1 | -1) => void;
 }
 
-/** Meno di così è un tocco, non un trascinamento. */
+/** Meno di così è un tocco, non un trascinamento: un dito trema più di un mouse. */
 const TAP_PX = 6;
+const TAP_TOUCH_PX = 14;
 /** Tenuto fermo un attimo prima di lasciarlo, il libro resta dov'è. */
 const STILL_MS = 90;
 /** Un lancio verso il basso: più veloce di così (px/ms), e molto più in giù che di lato. */
@@ -47,6 +48,7 @@ export class BookHand {
 	private start: Point = { x: 0, y: 0, at: 0 };
 	private last: Point = { x: 0, y: 0, at: 0 };
 	private moved = false;
+	private tapRoom = TAP_PX;
 	/** Velocità verso il basso, px/ms, smorzata. */
 	private falling = 0;
 	private spread = 0;
@@ -71,6 +73,7 @@ export class BookHand {
 		this.doing = grip ?? 'beside';
 		this.gripped = grip !== null;
 		this.moved = false;
+		this.tapRoom = event.pointerType === 'touch' ? TAP_TOUCH_PX : TAP_PX;
 		this.falling = 0;
 		this.start = this.last = point;
 		if (grip === 'book') flight.hold();
@@ -97,7 +100,7 @@ export class BookHand {
 	}
 
 	private drag(flight: Flight3D, point: Point): void {
-		this.moved ||= Math.hypot(point.x - this.start.x, point.y - this.start.y) > TAP_PX;
+		this.moved ||= Math.hypot(point.x - this.start.x, point.y - this.start.y) > this.tapRoom;
 		if (!this.moved) return;
 		const ms = Math.max(1, point.at - this.last.at);
 		this.falling = this.falling * 0.6 + ((point.y - this.last.y) / ms) * 0.4;

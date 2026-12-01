@@ -78,3 +78,26 @@ test('the next book on the shelf opens without going back to it', async ({ page 
 	await inHand(page);
 	await expect(page).toHaveURL(/libro=/);
 });
+
+test('the close button is on top of everything, whether the book is open or not', async ({
+	page
+}, testInfo) => {
+	test.skip(testInfo.project.name !== 'mobile', 'il pulsante si vede dove si tocca');
+	for (const opened of [false, true]) {
+		await page.goto('/');
+		await expect(page.locator('.books.in-3d')).toBeVisible({ timeout: 20_000 });
+		await spines(page).nth(1).tap();
+		await inHand(page);
+		if (opened) {
+			const place = await page.locator('.slot').boundingBox();
+			if (!place) throw new Error('il libro non ha un posto');
+			await page.touchscreen.tap(place.x + place.width / 2, place.y + place.height / 2);
+			await expect(bookDialog(page).locator('[aria-live]')).toContainText('Frontespizio');
+		}
+		// Un tocco vero, dove sta il pulsante: se qualcosa lo copre, lo riceve quello.
+		const close = await bookDialog(page).getByRole('button', { name: 'Chiudi la scheda' }).boundingBox();
+		if (!close) throw new Error('il pulsante non si vede');
+		await page.touchscreen.tap(close.x + close.width / 2, close.y + close.height / 2);
+		await expect(bookDialog(page)).toHaveCount(0, { timeout: 25_000 });
+	}
+});
