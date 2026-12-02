@@ -1,4 +1,4 @@
-# Dorso
+# Bookshelf
 
 [![SvelteKit](https://img.shields.io/badge/SvelteKit-3.4.1-FF3E00?style=flat-square&logo=svelte&logoColor=white)](https://svelte.dev/docs/kit)
 [![Svelte](https://img.shields.io/badge/Svelte-5.59.2-FF3E00?style=flat-square&logo=svelte&logoColor=white)](https://svelte.dev)
@@ -14,12 +14,12 @@
 [![WCAG](https://img.shields.io/badge/WCAG-2.1_AA-005A9C?style=flat-square)](https://www.w3.org/TR/WCAG21/)
 
 A library catalogue as a **3D bookshelf you can browse**, or as a plain list, with search and filters. Read-only: no
-forms, no cookies, no personal data. _Dorso_ is Italian for the spine of a book.
+forms, no cookies, no personal data.
 
-**[Try it](https://krishnapilato.github.io/dorso-demo/)** — a demo with 10,000 invented books.
+**[Try it](https://krishnapilato.github.io/bookshelf-demo/)** — a demo with 10,000 invented books.
 
 <p align="center">
-  <a href="https://krishnapilato.github.io/dorso-demo/"><img src="docs/scaffale.gif" alt="A book leaves the shelf, opens and goes back to its place; then a search pulls some books out and drops others in" width="100%"></a>
+  <a href="https://krishnapilato.github.io/bookshelf-demo/"><img src="docs/scaffale.gif" alt="A book leaves the shelf, opens and goes back to its place; then a search pulls some books out and drops others in" width="100%"></a>
 </p>
 
 <table>
@@ -149,7 +149,7 @@ actions, there is nothing to trick a visitor into pressing.
 ## Structure
 
 ```text
-dorso-demo/
+bookshelf-demo/
 ├── blender/            book and wood models (Python)
 ├── physics/            physics (Rust → WASI, run with Node)
 ├── scripts/            generate models and mock catalogue

@@ -3,5 +3,5 @@
 version = 4
 
 [[package]]
-name = "dorso-physics"
+name = "bookshelf-physics"
 version = "0.1.0"

@@ -48,7 +48,7 @@ export default defineConfig({
 			adapter: pages,
 			prerender: { crawl: false, entries: ['/'] },
 			// L'indirizzo su Pages: /nome-del-repository.
-			paths: { base: '/dorso-demo' },
+			paths: { base: '/bookshelf-demo' },
 			csp: {
 				mode: 'hash',
 				directives: {

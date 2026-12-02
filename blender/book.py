@@ -1,4 +1,4 @@
-"""Modello 3D del libro per lo scaffale di Dorso.
+"""Modello 3D del libro per lo scaffale di Bookshelf.
 
 Uso:  npm run model  (due volte: il libro in mano e, con meno geometria, quelli sullo scaffale)
 oppure: blender -b --factory-startup -P blender/book.py -- static/models/book.glb

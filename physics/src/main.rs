@@ -1,6 +1,6 @@
 //! Scrive la tabella delle traiettorie che il sito legge: spessori per distanze, per modi di arrivare.
 
-use dorso_physics::{Book, Landing, Motion, Sample, carry, push};
+use bookshelf_physics::{Book, Landing, Motion, Sample, carry, push};
 
 /// Spessori del dorso, m.
 const THICKNESSES: [f64; 5] = [0.018, 0.023, 0.029, 0.035, 0.042];
