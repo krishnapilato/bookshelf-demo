@@ -1,34 +1,30 @@
-/**
- * Il libro in mano che si apre: copertina e dorso su due cardini, e le prime pagine come fogli veri, che si curvano.
- * Quanto è aperto lo decide reading.ts; qui si mettono i pezzi al loro posto.
- */
+/** Opening book rig: cover and spine on two hinges, first pages as bending leaves. reading.ts decides the angles. */
 import * as THREE from 'three';
 import { Joint, Leaf, type Face, type Sheet } from './leaf.ts';
 import { MODEL_DEPTH, MODEL_THICKNESS } from './measures.ts';
 import { drawBlank, drawExLibris } from './page-print.ts';
 import { COVER_OPEN, type Hinge, type Reading } from './reading.ts';
 
-/** Le misure del modello (blender/book.py): cartone, sporgenza, e dove nasce il blocco delle pagine. */
+/** Model measurements from blender/book.py: board, overhang, and where the text block starts. */
 const BOARD = 0.012;
 const OVERHANG = 0.014;
 const BLOCK_START = 0.034;
 const HALF = MODEL_THICKNESS / 2;
-/** Il piano della prima pagina. */
 const PAGE_PLANE = HALF - BOARD - 0.0019;
-/** Il dorso gira sul suo spigolo dietro, la copertina su quello davanti. */
+/** The spine pivots on its back edge, the cover on its front edge. */
 const SPINE_HINGE = new THREE.Vector2(-HALF + BOARD / 2, -0.004);
 const COVER_HINGE = new THREE.Vector2(HALF - BOARD, -0.02);
-/** Aprendo, il dorso si corica un poco: la copertina scende accanto alle pagine. */
+/** The spine lies back a little as the book opens. */
 const SPINE_TURN = 0.4;
-/** Lo spessore di un foglio, per non farli sfarfallare uno dentro l'altro. */
+/** Leaf spacing that prevents z-fighting. */
 const LEAF_LIFT = 0.00022;
-/** Fin dove la carta da guardia è incollata all'interno della copertina. */
+/** How far the endpaper is pasted onto the inside of the cover. */
 const JOINT_REACH = 0.052;
-/** Quanto ingombrano copertina e corpo del libro chiuso, nello spazio del modello: per sapere dove tocca il dito. */
+/** Hit boxes of the closed cover and body, in model space. */
 const COVER_BOX = new THREE.Box3(new THREE.Vector3(0.054, 0, -0.702), new THREE.Vector3(0.074, 1, -0.01));
 const BODY_BOX = new THREE.Box3(new THREE.Vector3(-0.074, 0, -0.702), new THREE.Vector3(0.056, 1, 0.018));
 
-/** Uno dei pezzi che girano: il perno al suo posto, il pezzo spostato indietro di altrettanto. */
+/** A rotating part: the pivot sits at the hinge and the mesh is offset back by the same amount. */
 class HingedPart {
 	readonly pivot = new THREE.Group();
 
@@ -49,7 +45,7 @@ class HingedPart {
 
 function part(root: THREE.Group, name: string): THREE.Object3D {
 	const found = root.getObjectByName(name);
-	if (!found) throw new Error(`Il modello non si apre: manca ${name}`);
+	if (!found) throw new Error(`Book model is missing ${name}`);
 	return found;
 }
 
@@ -57,7 +53,7 @@ function blankPrint(anisotropy: number, mirrored = false): THREE.CanvasTexture {
 	const texture = new THREE.CanvasTexture(drawBlank());
 	texture.colorSpace = THREE.SRGBColorSpace;
 	texture.anisotropy = anisotropy;
-	// Il retro si legge da dietro: la stampa si specchia.
+	// The back face is seen from behind, so its print is mirrored.
 	if (mirrored) {
 		texture.wrapS = THREE.RepeatWrapping;
 		texture.repeat.x = -1;
@@ -66,7 +62,7 @@ function blankPrint(anisotropy: number, mirrored = false): THREE.CanvasTexture {
 }
 
 export class OpenBook {
-	/** Le stampe che cambiano con il libro. */
+	/** Per-book printed textures. */
 	readonly textures;
 	private readonly shared;
 	private readonly body: THREE.Object3D;
@@ -101,7 +97,7 @@ export class OpenBook {
 		const face = (map: THREE.Texture): Face => ({ map, color });
 		const back = face(this.shared.back);
 		const guard = face(this.textures.endpaper);
-		// L'interno delle copertine veste la stessa carta del primo foglio.
+		// The inside of the covers uses the first leaf's paper.
 		lining.map = lining.emissiveMap = this.textures.endpaper;
 		this.leaves = [
 			new Leaf(guard, back),
@@ -110,7 +106,7 @@ export class OpenBook {
 			new Leaf(face(plate), back),
 			new Leaf(face(this.shared.blank), back)
 		];
-		// Il foglio sotto tutti gli altri: il blocco delle pagine ha sul piatto le righe del taglio.
+		// Bottom-most sheet, carrying the page-edge lines on the block's face.
 		this.under = new Leaf(face(this.shared.blank), back);
 		this.joint = new Joint(guard);
 		for (const leaf of [...this.leaves, this.under]) this.block.add(...leaf.meshes);
@@ -123,15 +119,14 @@ export class OpenBook {
 		return [...Object.values(this.textures), ...Object.values(this.shared)];
 	}
 
-	/** Il colore della carta, secondo l'età. */
 	tint(color: THREE.Color): void {
 		for (const sheet of [...this.leaves, this.under, this.joint]) sheet.tint(color);
-		// Le ombre di contatto del modello stanno nei vertici, dove 0.5 è il colore pieno.
+		// Contact shading is baked into vertex colours, where 0.5 is full colour.
 		this.lining.color.copy(color).multiplyScalar(2);
 		this.lining.emissive.copy(color).multiplyScalar(0.26);
 	}
 
-	/** Chiuso, i fogli stanno dentro: non si disegnano, e non sfarfallano con il risguardo. */
+	/** Hides the leaves while closed so they never z-fight with the endpaper. */
 	show(visible: boolean): void {
 		this.block.visible = this.joint.mesh.visible = visible;
 	}
@@ -166,7 +161,7 @@ export class OpenBook {
 			const hinge = reading.leaves[index];
 			if (!hinge) continue;
 			const above = (angles[index] ?? 0) - hinge.angle;
-			// Dietro l'ultima pagina girata c'è la copertina, appena più aperta: nessuna ombra stretta.
+			// Behind the last turned page sits the cover, barely more open, so no tight wedge shadow.
 			const below = hinge.angle - (angles[index + 2] ?? 0);
 			leaf.bend(hinge, sheet, (this.leaves.length - index) * LEAF_LIFT, above, below);
 		}
@@ -179,8 +174,8 @@ export class OpenBook {
 	}
 
 	/**
-	 * Dove un raggio tocca il libro chiuso: quanto è lontana dal dorso la copertina in quel punto, `null` se è il resto
-	 * del libro, `undefined` se lo manca. Due scatole bastano: provare i triangoli a ogni movimento del mouse costerebbe.
+	 * Where a ray hits the closed book: the cover position relative to the spine, `null` for the rest of the book,
+	 * `undefined` on a miss. Two boxes are much cheaper than per-triangle tests on every mouse move.
 	 */
 	touched(ray: THREE.Ray): number | null | undefined {
 		this.root.updateWorldMatrix(true, true);

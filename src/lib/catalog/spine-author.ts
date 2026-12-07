@@ -1,27 +1,26 @@
 /**
- * Il nome dell'autore sul dorso, sempre intero: prima si stringe un poco, poi va su due righe, poi si abbrevia come
- * fanno i tipografi (gli altri autori, le iniziali dei nomi). Mai con i puntini: un nome tagliato non si riconosce.
+ * Fits the author on the spine without ever truncating: shrink a little, then wrap to two lines, then abbreviate the way
+ * typesetters do (drop co-authors, initial the first names).
  */
 import { TEXT } from '#lib/text.ts';
 
 export interface SpineAuthor {
 	lines: string[];
-	/** In em dello scaffale. */
+	/** In shelf em. */
 	size: number;
 }
 
-/** Lo spazio riservato all'autore lungo il dorso, in em. */
 export const AUTHOR_SPACE = 12;
 const MAX_SIZE = 0.9;
-/** Sotto questa grandezza si preferisce abbreviare. */
+/** Below this size abbreviating reads better than shrinking. */
 const MIN_SIZE = 0.64;
-/** Una maiuscola con la sua spaziatura, in em del carattere: largo, così non sfora mai. */
+/** Generous capital width (with tracking) so text never overflows. */
 const CAPITAL_WIDTH = 0.72;
 const LINE_HEIGHT = 1.12;
 
 const round2 = (n: number) => Math.floor(n * 100) / 100;
 
-/** In due righe, nel punto tra le parole che le rende più simili. */
+/** Splits into the two most balanced lines. */
 function balanced(text: string): string[] {
 	const words = text.split(' ');
 	if (words.length < 2) return [text];
@@ -39,7 +38,7 @@ function sizeFor(lines: string[], width: number): number {
 	return round2(Math.min(MAX_SIZE, byLength, byWidth));
 }
 
-/** «Italo Calvino» → «I. Calvino». Le particelle (de, van, di…) restano con il cognome. */
+/** "Italo Calvino" → "I. Calvino"; particles (de, van, di…) stay with the surname. */
 function initials(name: string): string {
 	const words = name.split(' ');
 	const surname = words.findIndex((word, i) => i > 0 && (i === words.length - 1 || /^\p{Ll}/u.test(word)));

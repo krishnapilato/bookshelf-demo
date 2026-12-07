@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-/** Il browser aprirebbe il menu del tasto destro sull'elemento? */
+/** Would the browser open its context menu on this element? */
 function menuAllowed(page: Page, selector: string): Promise<boolean> {
 	return page
 		.locator(selector)

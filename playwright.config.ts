@@ -2,10 +2,10 @@ import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({
 	testDir: 'e2e',
-	// Senza scheda grafica lo scaffale 3D lo disegna il processore: con più browser in parallelo la pagina
-	// diventa interattiva più tardi che su un telefono vero. Un controllo che fallisce fallisce comunque.
+	// Without a GPU the 3D shelf renders on the CPU, so pages become interactive later than on a real phone.
+	// Generous timeouts only slow down real failures; they do not hide them.
 	expect: { timeout: 10_000 },
-	// Per lo stesso motivo al massimo due browser alla volta: più di così si contendono il processore.
+	// For the same reason, at most two browsers at a time.
 	workers: 2,
 	fullyParallel: true,
 	forbidOnly: Boolean(process.env['CI']),

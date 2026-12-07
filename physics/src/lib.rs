@@ -1,112 +1,111 @@
-//! Un libro portato a mano da un posto a un altro.
+//! A book carried by hand from one place to another.
 //!
-//! Unità del Sistema Internazionale. La mano tira il libro lungo il percorso con una molla smorzata verso un punto
-//! che si muove come un braccio (a scatto minimo); l'aria lo frena; il libro, tenuto per il dorso, oscilla come un
-//! pendolo perché il suo peso resta indietro. Alla fine o si appoggia, e la mano lo accompagna, o lo lascia a un
-//! dito dal ripiano: cade, batte, rimbalza appena.
+//! SI units. The hand pulls the book along the path with a damped spring towards a point that moves like an arm
+//! (minimum jerk); air drags it; held by the spine, the book swings like a pendulum because its weight lags behind.
+//! At the end the hand either sets it down, or lets go a finger above the shelf: it falls, hits and barely bounces.
 
-/// Gravità, m/s².
+/// Gravity, m/s².
 const GRAVITY: f64 = 9.81;
-/// Densità dell'aria, kg/m³.
+/// Air density, kg/m³.
 const AIR: f64 = 1.2;
-/// Un parallelepipedo di taglio: coefficiente di resistenza tipico.
+/// Typical drag coefficient of a box moving edge-first.
 const DRAG: f64 = 1.15;
-/// Formato di un libro rilegato: altezza e profondità, m.
+/// Hardcover size: height and depth, m.
 const HEIGHT: f64 = 0.21;
 const DEPTH: f64 = 0.14;
-/// Carta e tela insieme, kg/m³.
+/// Paper and cloth together, kg/m³.
 const DENSITY: f64 = 680.0;
-/// Rigidezza e smorzamento del braccio: lo stesso braccio per tutti, quindi un libro pesante risponde più piano.
+/// Arm stiffness and damping: the same arm for every book, so a heavy one responds more slowly.
 const ARM: f64 = 60.0;
 const ARM_DAMPING: f64 = 8.5;
-/// Il polso tiene il libro: rigidezza (N·m/rad) e smorzamento della rotazione.
+/// The wrist holding the book: rotational stiffness (N·m/rad) and damping.
 const WRIST: f64 = 0.95;
 const WRIST_DAMPING: f64 = 0.105;
-/// Quanta della forza necessaria il braccio prevede da solo: il resto lo corregge sentendo l'errore.
+/// Share of the needed force the arm anticipates; feedback on the error corrects the rest.
 const FORESIGHT: f64 = 0.86;
-/// Da quanto in alto la mano lascia il libro sul ripiano, m.
+/// Height above the shelf at which the hand lets go, m.
 const RELEASE: f64 = 0.011;
-/// Legno e cartone: quanto rimbalzo resta.
+/// Restitution of board on wood.
 const RESTITUTION: f64 = 0.24;
-/// Passo d'integrazione, s.
+/// Integration step, s.
 const STEP: f64 = 1.0 / 2400.0;
 
-/// Come finisce il movimento.
+/// How the motion ends.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Landing {
-    /// La mano lo accompagna fino al posto (una riga dell'elenco).
+    /// The hand carries it all the way (a list row).
     Placed,
-    /// La mano lo lascia appena sopra il ripiano.
+    /// The hand lets go just above the shelf.
     Dropped,
 }
 
-/// Un libro, per come si muove.
+/// A book, as far as motion is concerned.
 #[derive(Clone, Copy, Debug)]
 pub struct Book {
-    /// Massa, kg.
+    /// Mass, kg.
     pub mass: f64,
-    /// Momento d'inerzia attorno al punto in cui lo si tiene, kg·m².
+    /// Moment of inertia about the grip, kg·m².
     pub inertia: f64,
-    /// Faccia che sposta l'aria, m².
+    /// Frontal area, m².
     pub area: f64,
 }
 
 impl Book {
-    /// Dallo spessore del dorso, in metri.
+    /// From the spine thickness, in metres.
     #[must_use]
     pub fn from_thickness(thickness: f64) -> Self {
         let mass = HEIGHT * DEPTH * thickness * DENSITY;
         Self {
             mass,
-            // Parallelepipedo tenuto a metà altezza del dorso: la profondità fa da braccio.
+            // A box held at mid-spine: its depth is the lever arm.
             inertia: mass * (HEIGHT * HEIGHT / 12.0 + DEPTH * DEPTH / 3.0),
             area: HEIGHT * DEPTH,
         }
     }
 }
 
-/// Un istante del movimento.
+/// One instant of the motion.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Sample {
-    /// Strada fatta: 0 alla partenza, 1 all'arrivo (può passarlo di poco).
+    /// Progress: 0 at the start, 1 on arrival (may slightly overshoot).
     pub progress: f64,
-    /// Quanto il libro resta indietro, in radianti.
+    /// How far the book lags behind, in radians.
     pub swing: f64,
-    /// Distanza dal ripiano nell'ultimo tratto, m.
+    /// Height above the shelf in the final stretch, m.
     pub drop: f64,
 }
 
-/// Il movimento intero.
+/// The whole motion.
 #[derive(Clone, Debug)]
 pub struct Motion {
-    /// Durata, s.
+    /// Duration, s.
     pub duration: f64,
-    /// Quando tocca il posto per la prima volta, tra 0 e 1.
+    /// When it first touches its place, between 0 and 1.
     pub contact: f64,
-    /// Quantità di moto al contatto, kg·m/s: dice quanto il ripiano la sente.
+    /// Momentum at contact, kg·m/s: how hard the shelf feels it.
     pub impulse: f64,
-    /// Istanti a distanze uguali.
+    /// Evenly spaced instants.
     pub samples: Vec<Sample>,
 }
 
-/// Il gesto di un braccio: parte e arriva fermo, con la minima variazione di accelerazione.
+/// An arm gesture: starts and ends at rest with minimum jerk.
 fn minimum_jerk(t: f64) -> f64 {
     let t = t.clamp(0.0, 1.0);
     t * t * t * (t * (6.0 * t - 15.0) + 10.0)
 }
 
-/// Quanto dura il gesto: cresce con la strada e, meno, con il peso.
+/// Gesture duration: grows with distance and, less, with weight.
 fn gesture_time(book: &Book, distance: f64) -> f64 {
     (0.46 + 0.62 * distance.sqrt()) * (book.mass / 0.5).powf(0.16)
 }
 
-/// Porta il libro per `distance` metri e restituisce `count` istanti.
+/// Carries the book `distance` metres and returns `count` instants.
 ///
 /// # Panics
-/// Se `count` è minore di 2.
+/// If `count` is less than 2.
 #[must_use]
 pub fn carry(book: &Book, distance: f64, landing: Landing, count: usize) -> Motion {
-    assert!(count >= 2, "servono almeno due istanti");
+    assert!(count >= 2, "at least two instants are needed");
     let gesture = gesture_time(book, distance);
     let (mut x, mut v) = (0.0_f64, 0.0_f64);
     let (mut angle, mut spin) = (0.0_f64, 0.0_f64);
@@ -125,7 +124,7 @@ pub fn carry(book: &Book, distance: f64, landing: Landing, count: usize) -> Moti
         v += acceleration * STEP;
         x += v * STEP;
 
-        // Il peso sporge dalla mano di mezza profondità: accelerando resta indietro, frenando va avanti.
+        // The weight sits half a depth from the hand: it lags when accelerating and leads when braking.
         let arm = DEPTH / 2.0;
         let lag = -book.mass * acceleration * arm * angle.cos();
         let torque = lag - air * arm - WRIST * angle - WRIST_DAMPING * spin;
@@ -153,35 +152,35 @@ pub fn carry(book: &Book, distance: f64, landing: Landing, count: usize) -> Moti
     }
 }
 
-/// Quanto i vicini stringono un libro sullo scaffale, N.
+/// How hard neighbours squeeze a shelved book, N.
 const SQUEEZE: f64 = 4.2;
-/// Attrito tra tele, e tra tela e legno, in moto.
+/// Kinetic friction, cloth on cloth and cloth on wood.
 const SLIDING_FRICTION: f64 = 0.4;
-/// Quanto in fretta spinge la mano, m/s, e quanto è rigida la presa.
+/// How fast the hand pushes, m/s, and how stiff the grip is.
 const HAND_SPEED: f64 = 0.34;
 const GRIP: f64 = 150.0;
 const GRIP_DAMPING: f64 = 10.0;
 
-/// Le forze che trattengono un libro sullo scaffale: il suo peso sul ripiano e i vicini, sui due lati. Più è fuori,
-/// meno superficie lo stringe.
+/// Forces holding a book on the shelf: its weight on the plank and the neighbours on both sides. The further out it
+/// is, the less surface grips it.
 fn friction(book: &Book, coefficient: f64, out: f64) -> f64 {
     coefficient * (book.mass * GRAVITY + 2.0 * SQUEEZE * (1.0 - out.clamp(0.0, 1.0)))
 }
 
-/// Rimette il libro tra i vicini: entra spinto, l'attrito lo rallenta man mano che lo stringono, e batte in fondo.
+/// Pushes the book back between its neighbours: friction slows it as they close in, and it knocks against the back.
 ///
 /// # Panics
-/// Se `count` è minore di 2.
+/// If `count` is less than 2.
 #[must_use]
 pub fn push(book: &Book, distance: f64, count: usize) -> Motion {
-    assert!(count >= 2, "servono almeno due istanti");
+    assert!(count >= 2, "at least two instants are needed");
     let gesture = 0.36 * (book.mass / 0.5).powf(0.3);
     let (mut x, mut v, mut time) = (0.0_f64, 0.0_f64, 0.0);
     let mut history = vec![Sample::default()];
     let mut hit = None;
     loop {
         time += STEP;
-        // Finito il gesto la mano continua a spingere, finché il libro non tocca il fondo.
+        // After the gesture the hand keeps pushing until the book reaches the back.
         let more = (HAND_SPEED * (time - gesture * 0.8)).clamp(0.0, distance * 0.6);
         let hand = distance * minimum_jerk(time / gesture) + more;
         let force = 1.6 * GRIP * (hand - x) - GRIP_DAMPING * v;
@@ -214,7 +213,7 @@ pub fn push(book: &Book, distance: f64, count: usize) -> Motion {
     }
 }
 
-/// La forza che il braccio sa già di dover mettere per quel gesto, senza aspettare l'errore.
+/// Feed-forward force the arm knows the gesture needs, without waiting for the error.
 fn foreseen(book: &Book, distance: f64, gesture: f64, time: f64) -> f64 {
     let t = (time / gesture).clamp(0.0, 1.0);
     let velocity = distance / gesture * 30.0 * t * t * (1.0 - t) * (1.0 - t);
@@ -229,7 +228,7 @@ fn start_drop(landing: Landing) -> f64 {
     }
 }
 
-/// L'ultimo centimetro: caduta libera e rimbalzi sul legno.
+/// The last centimetre: free fall and bounces on wood.
 struct Fall {
     height: f64,
     velocity: f64,
@@ -274,7 +273,7 @@ impl Fall {
     }
 }
 
-/// Quando la strada è quasi finita, per chi non cade.
+/// When the path is nearly done, for books that are set down.
 #[allow(clippy::cast_precision_loss)]
 fn first_arrival(history: &[Sample]) -> f64 {
     let index = history
@@ -306,7 +305,7 @@ fn resample(history: &[Sample], count: usize) -> Vec<Sample> {
             }
         })
         .collect();
-    // L'ultimo mezzo millimetro lo si annulla: il libro deve coincidere con il suo posto al pixel.
+    // Snap the last half millimetre: the book must land on its place to the pixel.
     if let Some(end) = samples.last_mut() {
         *end = Sample {
             progress: 1.0,
@@ -354,7 +353,7 @@ mod tests {
         for distance in [0.1, 0.3, 0.8] {
             let light = motion(LIGHT, distance, Landing::Placed).duration;
             let heavy = motion(HEAVY, distance, Landing::Placed).duration;
-            assert!(heavy > light, "{distance}: {heavy} e {light}");
+            assert!(heavy > light, "{distance}: {heavy} and {light}");
         }
     }
 

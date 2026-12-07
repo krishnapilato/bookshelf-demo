@@ -1,4 +1,3 @@
-<!-- Una voce del menu dei filtri: scelta, con la spunta, oppure spenta se in catalogo non c'è niente da mostrare. -->
 <script lang="ts">
 	import Check from '~icons/material-symbols/check-rounded';
 

@@ -1,7 +1,6 @@
 /**
- * Genera il catalogo finto da 10.000 libri: i 36 libri scritti a mano (mock/curated.json) più libri inventati con un seme
- * fisso, così ogni esecuzione produce lo stesso file. Titoli, autori e luoghi sono inventati, e vengono da tutto il mondo.
- * Uso: npm run mock
+ * Generates the 10,000-book mock catalog: the hand-written books in mock/curated.json plus invented ones from a fixed
+ * seed, so every run produces the same file. Usage: npm run mock
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 
@@ -85,7 +84,7 @@ const cap = (text: string): string => text.charAt(0).toUpperCase() + text.slice(
 const noun = (): string => cap(pick(NOUNS));
 const plural = (): string => cap(pick(PLURALS));
 
-/** Due diversi. */
+/** Two distinct picks. */
 function two(make: () => string): [string, string] {
 	const first = make();
 	let second = make();
@@ -113,7 +112,7 @@ const STORIES: (() => string)[] = [
 	() => `Nobody Leaves ${pick(PLACES)}`
 ];
 
-/** Ogni genere ha i suoi titoli; quelli che non ci sono raccontano storie. Più volte lo stesso: ce ne sono di più. */
+/** Title patterns per genre; repeated entries are weighted. */
 const SHELVES: Record<string, (() => string)[]> = {
 	Fiction: STORIES,
 	Crime: [
@@ -185,4 +184,4 @@ const generated = Array.from({ length: TOTAL - curated.length }, (_, i) => {
 
 const lines = [...curated, ...generated].map((book) => `\t${JSON.stringify(book)}`);
 writeFileSync(OUTPUT, `[\n${lines.join(',\n')}\n]\n`);
-process.stdout.write(`Catalogo finto: ${String(lines.length)} libri in ${OUTPUT}\n`);
+process.stdout.write(`Mock catalog: ${String(lines.length)} books in ${OUTPUT}\n`);

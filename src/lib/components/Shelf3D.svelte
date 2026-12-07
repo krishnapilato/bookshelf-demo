@@ -1,6 +1,5 @@
 <!--
-  Strato 3D sopra lo scaffale. Three.js si carica solo dopo la prima visualizzazione:
-  se WebGL o il modello non sono disponibili resta lo scaffale in CSS e `onready` non scatta.
+  3D layer over the CSS shelf, loaded lazily. Without WebGL or the model the CSS shelf stays and `onready` never fires.
 -->
 <script lang="ts">
 	import { asset } from '$app/paths';
@@ -12,7 +11,6 @@
 	interface Props {
 		items: ShelfItem[];
 		buttons: Record<string, HTMLElement | undefined>;
-		/** I libri aspettano ancora di cadere sullo scaffale. */
 		waiting: () => boolean;
 		onready: () => void;
 	}
@@ -47,7 +45,7 @@
 					return;
 				}
 				scene = ready;
-				// Al primo clic il volo è già pronto, modello compreso: niente attesa tra il clic e la partenza.
+				// Warm up the flight so the first click starts without a delay.
 				void import('#lib/shelf3d/hand-stage.ts').then(({ prepareHand }) => prepareHand(MODELS));
 				void import('#lib/shelf3d/flight.ts');
 			})
@@ -61,7 +59,7 @@
 		};
 	});
 
-	/** Il dito è su questo libro: si veste già, e quando vola è pronto. */
+	/** Pre-dresses the hovered book so its flight starts instantly. */
 	export function prepare(item: ShelfItem): void {
 		if (scene) void import('#lib/shelf3d/hand-stage.ts').then(({ prepareBook }) => prepareBook(MODELS, item));
 	}
@@ -86,8 +84,6 @@
 		width: 100%;
 		height: calc(100% - var(--plank-edge));
 		pointer-events: none;
-
-		/* Cadendo, i libri entrano sfumando dall'alto, non da un taglio netto. */
 		mask-image: linear-gradient(transparent, #000 44px);
 	}
 </style>

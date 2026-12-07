@@ -1,13 +1,13 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { bookDialog, spines } from './helpers.ts';
 
-/** Il libro è arrivato in mano: solo da qui si può aprire. */
+/** The book has landed in hand; only then can it be opened. */
 async function inHand(page: Page): Promise<Locator> {
 	await expect(page.locator('.tools:not([inert])')).toBeAttached({ timeout: 30_000 });
 	return bookDialog(page).getByRole('button', { name: 'Open the book' });
 }
 
-// Senza scheda grafica il 3D lo disegna il processore: aprire un libro richiede qualche secondo.
+// Without a GPU, 3D renders on the CPU and opening a book takes a few seconds.
 test.slow();
 
 test('a tap opens the book, the arrows turn the pages, and Esc puts it back', async ({ page }) => {
@@ -19,7 +19,7 @@ test('a tap opens the book, the arrows turn the pages, and Esc puts it back', as
 	const open = await inHand(page);
 
 	const place = await page.locator('.slot').boundingBox();
-	if (!place) throw new Error('il libro non ha un posto');
+	if (!place) throw new Error('the book has no slot');
 	await page.mouse.click(place.x + place.width * 0.55, place.y + place.height / 2);
 	const spoken = bookDialog(page).locator('[aria-live]');
 	await expect(spoken).toContainText('Title page');
@@ -82,7 +82,7 @@ test('the next book on the shelf opens without going back to it', async ({ page 
 test('the close button is on top of everything, whether the book is open or not', async ({
 	page
 }, testInfo) => {
-	test.skip(testInfo.project.name !== 'mobile', 'il pulsante si vede dove si tocca');
+	test.skip(testInfo.project.name !== 'mobile', 'the button only shows on touch screens');
 	for (const opened of [false, true]) {
 		await page.goto('/');
 		await expect(page.locator('.books.in-3d')).toBeVisible({ timeout: 20_000 });
@@ -90,13 +90,13 @@ test('the close button is on top of everything, whether the book is open or not'
 		await inHand(page);
 		if (opened) {
 			const place = await page.locator('.slot').boundingBox();
-			if (!place) throw new Error('il libro non ha un posto');
+			if (!place) throw new Error('the book has no slot');
 			await page.touchscreen.tap(place.x + place.width / 2, place.y + place.height / 2);
 			await expect(bookDialog(page).locator('[aria-live]')).toContainText('Title page');
 		}
-		// Un tocco vero, dove sta il pulsante: se qualcosa lo copre, lo riceve quello.
+		// A real tap at the button's position: anything covering it would receive the tap instead.
 		const close = await bookDialog(page).getByRole('button', { name: 'Put the book back' }).boundingBox();
-		if (!close) throw new Error('il pulsante non si vede');
+		if (!close) throw new Error('the button is not visible');
 		await page.touchscreen.tap(close.x + close.width / 2, close.y + close.height / 2);
 		await expect(bookDialog(page)).toHaveCount(0, { timeout: 25_000 });
 	}

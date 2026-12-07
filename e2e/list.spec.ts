@@ -18,7 +18,7 @@ test('the switch next to the filters turns the shelf into a list and back', asyn
 
 test('searching keeps the list, and scrolling it loads the next books', async ({ page }) => {
 	await page.goto('/?view=list');
-	// Il campo risponde solo a pagina pronta: si riprova finché la ricerca arriva nell'URL.
+	// The field responds only after hydration; retry until the query reaches the URL.
 	await expect(async () => {
 		await page.getByRole('searchbox').fill('');
 		await page.getByRole('searchbox').fill('river');
@@ -40,7 +40,7 @@ test('a row says title and author, and only that: nothing opens', async ({ page 
 	await expect(row).toContainText('Vivienne Ashcombe');
 	await expect(list(page).getByRole('button')).toHaveCount(0);
 	await expect(list(page).getByRole('link')).toHaveCount(0);
-	// Anche a pagina pronta: il cambio di vista animato risponde solo allora.
+	// The animated view switch also needs hydration.
 	await page.waitForTimeout(1500);
 	await row.click();
 	await page.waitForTimeout(500);
@@ -63,7 +63,7 @@ test('the books fly between shelf and list: the plank stays still, and every row
 }) => {
 	test.slow();
 	await page.goto('/');
-	// Solo a pagina pronta il clic anima il cambio; prima, sarebbe un link qualsiasi.
+	// Before hydration the click would be a plain link navigation.
 	await expect(page.locator('.books.in-3d')).toBeVisible({ timeout: 20_000 });
 	await page.evaluate(() => {
 		let spill = 0;
@@ -77,7 +77,7 @@ test('the books fly between shelf and list: the plank stays still, and every row
 	await page.getByRole('link', { name: 'Show as a list' }).click();
 	await expect(page).toHaveURL(/view=list/);
 	await expect(page.locator('canvas.stage')).toBeHidden({ timeout: 20_000 });
-	expect(await page.evaluate(() => document.body.dataset['spill']), 'nessuna barra di scorrimento').toBe('0');
+	expect(await page.evaluate(() => document.body.dataset['spill']), 'no scrollbar').toBe('0');
 	await expect(rows(page).first()).toBeVisible();
 	const hidden = await rows(page).evaluateAll(
 		(items) => items.filter((row) => getComputedStyle(row).visibility !== 'visible').length

@@ -1,4 +1,3 @@
-<!-- La barra di ricerca a pillola di Google, con il filtro dentro a destra e il conteggio dei risultati sotto. -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { innerWidth } from 'svelte/reactivity/window';
@@ -9,13 +8,12 @@
 	interface Props {
 		value: string;
 		resultText: string;
-		/** Il menu filtri, mostrato a destra dentro il campo. */
 		filter?: Snippet;
 	}
 
 	let { value = $bindable(), resultText, filter }: Props = $props();
 
-	/** Su uno schermo stretto l'invito non ci sta: resta l'etichetta, che è anche ciò che leggono gli screen reader. */
+	/** Narrow screens show the shorter label, which screen readers read anyway. */
 	const ROOM_FOR_INVITATION = 760;
 	const placeholder = $derived(
 		(innerWidth.current ?? ROOM_FOR_INVITATION) < ROOM_FOR_INVITATION
@@ -27,7 +25,7 @@
 </script>
 
 <div class="search enter">
-	<!-- Il testo si ferma prima del menu filtri, qualunque sia la sua larghezza (cambia con i filtri attivi). -->
+	<!-- Text stops before the filter controls, whose width changes with the active filters. -->
 	<label class="field" style:--side-space={sideWidth > 0 ? `${sideWidth + 20}px` : undefined}>
 		<span class="icon" aria-hidden="true">
 			<Search />
@@ -89,7 +87,6 @@
 		height: 24px;
 	}
 
-	/* Il contenitore tonale di Material, appena trasparente; al focus diventa bianco e si solleva, come in Google. */
 	input {
 		box-sizing: border-box;
 		width: 100%;
@@ -150,10 +147,7 @@
 		color: var(--md-on-surface-variant);
 	}
 
-	/*
-	 * Telefono: il campo è tutto per scrivere, e i comandi scendono in una riga loro, grandi quanto un dito.
-	 * Il carattere resta da 16 px: più piccolo, iOS ingrandisce la pagina appena si tocca il campo.
-	 */
+	/* Phones: controls move to their own row. Keep the input at 16px, or iOS zooms in on focus. */
 	@media (width <= 560px) and (height > 500px) {
 		.search {
 			padding: 0 16px;
@@ -196,7 +190,7 @@
 			font-size: 16px;
 		}
 
-		/* Resta per chi ascolta la pagina; a vista lo spazio serve ai libri. */
+		/* Visually hidden, still announced. */
 		.result {
 			position: absolute;
 			width: 1px;

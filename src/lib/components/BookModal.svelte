@@ -1,7 +1,4 @@
-<!--
-  È un <dialog> nativo aperto con showModal(): focus intrappolato e resto della pagina inerte
-  li gestisce il browser. Esc e il clic fuori chiudono con l'animazione di ritorno.
--->
+<!-- Native <dialog> via showModal(), so the browser handles focus trapping and inertness. -->
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
 	import { asset } from '$app/paths';
@@ -21,14 +18,12 @@
 
 	interface Props {
 		opened: OpenedBook;
-		/** Il libro lascia lo scaffale: da qui in poi lo disegna il volo. */
+		/** The book has left the shelf; the flight draws it from now on. */
 		ontakeoff: () => void;
 		onclosed: () => void;
-		/** Il libro accanto, già in vista sullo scaffale; null se non c'è. */
+		/** The adjacent book, scrolled into view, or null at either end. */
 		neighbour: (by: 1 | -1) => Promise<OpenedBook | null>;
-		/** Il libro accanto prende il posto di questo. */
 		onpass: (next: OpenedBook) => void;
-		/** Il libro di prima è tornato tra gli altri. */
 		onreturned: (id: string, source: HTMLElement) => void;
 	}
 
@@ -45,23 +40,21 @@
 	let flyer: HTMLElement | undefined = $state();
 	let shadow: HTMLElement | undefined = $state();
 	let flightCanvas: HTMLCanvasElement | undefined = $state();
-	/** Il volo in 3D: c'è solo se anche lo scaffale è in 3D. */
 	let flight: Flight3D | null = $state(null);
-	/** Se il volo 3D non parte, vola il dorso HTML. */
+	/** Falls back to flying the HTML spine. */
 	let flight3dFailed = $state(false);
 
 	let closing = false;
-	/** Il passaggio al libro accanto, e i libri che stanno ancora tornando. */
 	let passing: Promise<void> | null = null;
 	const returning: Promise<void>[] = [];
 	let mountGeneration = 0;
 
-	/** Senza 3D si vede solo il dorso, sdraiato: riempie la larghezza, o mezza altezza se è molto spesso. */
+	/** Flat fallback: the spine lies down, filling the width or half the height. */
 	const emSize = $derived(
 		Math.min(Math.max(1, contentWidth) / spine.height, ((innerHeight.current ?? 800) * 0.5) / spine.width)
 	);
 
-	/** In 3D il libro è in mano, di tre quarti: alto quanto si può, senza toccare i bordi comunque lo si giri. */
+	/** In 3D: as tall as possible without hitting the edges in any rotation. */
 	const in3d = $derived(opened.shelf3d && !flight3dFailed);
 	const bookHeight = $derived(Math.round(Math.min((innerHeight.current ?? 800) * 0.64, contentWidth * 1.16)));
 	const place = $derived(
@@ -70,12 +63,11 @@
 			: { width: Math.round(spine.height * emSize), height: Math.round(spine.width * emSize) }
 	);
 
-	/** Alto così quando è aperto (pose.ts): l'ombra gli sta sotto. */
+	/** Open-book height (see pose.ts), used to place the shadow. */
 	const openHeight = $derived(Math.min(bookHeight * 0.94, ((innerWidth.current ?? 1280) * 0.97) / 1.5));
 
-	/** Le pagine girate, se il libro è aperto. */
+	/** Pages turned; null while closed. */
 	let page: number | null = $state(null);
-	/** Il volo è finito: il libro è in mano. */
 	let inHand = $state(false);
 
 	const hand = new BookHand({
@@ -88,7 +80,7 @@
 		onneighbour: (by) => void pass(by)
 	});
 
-	/** Finché nessuno lo apre, ogni tanto la copertina si solleva e ricade: il libro si apre. */
+	/** The cover lifts now and then until the user opens the book, hinting that it can be opened. */
 	const HINTS_MS = [420, 6000, 14000];
 
 	$effect(() => {
@@ -106,7 +98,6 @@
 
 	const PASS_AFTER_MS = 180;
 
-	/** Verso il libro accanto, da tastiera. */
 	const NEIGHBOURS: Record<string, 1 | -1> = { PageDown: 1, PageUp: -1 };
 
 	const ARROWS: Record<string, readonly [number, number]> = {
@@ -116,7 +107,7 @@
 		ArrowDown: [0, 24]
 	};
 
-	/** Le frecce girano il libro, o le pagine se è aperto. Home lo rimette di tre quarti, o lo chiude. */
+	/** Arrows rotate the book, or turn pages when open. Home resets the pose, or shuts the book. */
 	function turnWithKeys(event: KeyboardEvent): void {
 		const beside = NEIGHBOURS[event.key];
 		if (beside && inHand) {
@@ -152,7 +143,7 @@
 		};
 	}
 
-	/** Il libro accanto esce mentre questo rientra: la scheda resta aperta. */
+	/** Swaps in the adjacent book while this one returns; the dialog stays open. */
 	function pass(by: 1 | -1): Promise<void> {
 		passing ??= passTo(by).finally(() => {
 			passing = null;
@@ -174,7 +165,6 @@
 			});
 			returning.push(back);
 			passShadow(shadow);
-			// Prima si vede lui allontanarsi, poi l'altro arrivare.
 			await new Promise((done) => setTimeout(done, PASS_AFTER_MS));
 		} else onreturned(from.id, from.source);
 		page = null;
@@ -183,7 +173,6 @@
 		await takeOff();
 	}
 
-	/** Il libro lascia lo scaffale e arriva in mano. */
 	async function takeOff(): Promise<void> {
 		const generation = ++mountGeneration;
 		const prepared = await prepareFlight();
@@ -205,10 +194,15 @@
 		inHand = false;
 		await passing;
 		const parts = flightParts();
-		if (!parts) return;
-		if (flight || !opened.shelf3d || flight3dFailed) await Promise.all([flyBack(parts), ...returning]);
-		dialog?.close();
-		onclosed();
+		try {
+			if (parts && (flight || !opened.shelf3d || flight3dFailed))
+				await Promise.all([flyBack(parts), ...returning]);
+		} catch (error) {
+			report('flying the book back', error);
+		} finally {
+			dialog?.close();
+			onclosed();
+		}
 	}
 
 	async function prepareFlight(): Promise<Flight3D | null> {
@@ -273,7 +267,7 @@
 	<div class="backdrop" bind:this={backdrop}></div>
 	<canvas class="flight" bind:this={flightCanvas} aria-hidden="true"></canvas>
 
-	<!-- Le frecce della scheda fanno lo stesso: il trascinamento non è l'unico modo. -->
+	<!-- Arrow keys on the dialog offer the same as dragging. -->
 	<!-- svelte-ignore a11y_no_static_element_interactions -->
 	<div
 		class="content"
@@ -359,13 +353,11 @@
 	.backdrop {
 		position: fixed;
 		inset: 0;
-
-		/* Lo scaffale dietro si intravede, così nessuno si chiede dove sia finito. */
 		background: color-mix(in srgb, var(--md-surface) 70%, transparent);
 		backdrop-filter: blur(8px) saturate(0.8);
 	}
 
-	/* Il libro 3D vola su tutta la finestra; il resto della scheda gli sta sopra, trasparente ai clic. */
+	/* The 3D flight spans the viewport; the content layer above it passes clicks through. */
 	.flight {
 		position: fixed;
 		inset: 0;
@@ -397,13 +389,12 @@
 		flex: none;
 	}
 
-	/* Quanto è larga la scheda, senza margini: su questo si misura il libro. */
 	.measure {
 		width: 100%;
 		height: 0;
 	}
 
-	/* Un'ombra morbida sotto il libro, senza bordi: nasce quando si posa, mai prima a segnargli il posto. */
+	/* Appears only once the book lands. */
 	.shadow {
 		position: absolute;
 		inset: 62% 3% -34%;
@@ -420,12 +411,10 @@
 		transform: rotate(90deg);
 	}
 
-	/* In mano: la mano aperta invita a prenderlo, chiusa lo tiene. Il dito gira il libro, non la pagina. */
 	.content.three-d {
 		touch-action: none;
 	}
 
-	/* La mano solo sopra il libro, dove c'è davvero qualcosa da prendere. */
 	.content.over {
 		cursor: var(--cursor-grab);
 	}
@@ -434,19 +423,17 @@
 		cursor: var(--cursor-grabbing);
 	}
 
-	/* L'ombra di un libro in piedi: larga e bassa, ai suoi piedi. */
 	.slot.three-d .shadow {
 		transition: inset 900ms var(--md-ease-effects);
 		inset: 94% 2% -8%;
 	}
 
-	/* Aperto, l'ombra si allarga e si abbassa con lui. */
 	.slot.three-d.open .shadow {
 		inset: calc(50% + var(--reading) * 0.49) calc(50% - var(--reading) * 0.66)
 			calc(50% - var(--reading) * 0.63);
 	}
 
-	/* Il libro si apre toccandolo: i comandi servono a chi usa la tastiera, e si vedono solo allora. */
+	/* Keyboard-only controls: pointer users open the book by touching it. */
 	.tools {
 		position: fixed;
 		right: 0;
@@ -478,14 +465,14 @@
 		background: var(--md-surface-container-high);
 	}
 
-	/* Con il volo in 3D il dorso HTML e la sua ombra piatta restano solo a tenere il posto. */
+	/* In 3D the HTML spine only holds the layout slot. */
 	.slot.three-d :global(.flyer) {
 		visibility: hidden;
 	}
 
-	/* Si chiude con Esc o con un clic fuori: il pulsante compare navigando da tastiera, e sempre dove si tocca. */
+	/* Esc or an outside click closes; the button shows for keyboard users and on touch screens. */
 
-	/* Sopra lo strato dei gesti: altrimenti il dito toccherebbe lui. */
+	/* Above the gesture layer. */
 	.close {
 		position: fixed;
 		z-index: 3;

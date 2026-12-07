@@ -1,4 +1,4 @@
-/** Avvisa quando un elemento cambia posto o misura, o cambia la finestra. Restituisce come smettere. */
+/** Calls `onmove` (at most once per frame) when the element's box or the viewport changes. Returns a disposer. */
 export function followPlace(element: HTMLElement, onmove: () => void): () => void {
 	let frame = 0;
 	let last = '';

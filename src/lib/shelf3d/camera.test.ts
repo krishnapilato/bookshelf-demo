@@ -22,7 +22,7 @@ test.each([
 			box.top + ((1 - point.y) * box.height) / 2
 		);
 	};
-	// Dorso curvo, piatti, pagine: controllare solo z=0 non rileverebbe il salto finale.
+	// Points off the z=0 plane (rounded spine, boards, pages) are what would reveal a jump.
 	for (const x of [40, view.width / 2, view.width - 40]) {
 		for (const y of [view.shelfTop + 100, view.shelfTop + view.shelfHeight]) {
 			for (const z of [-210, 0, 5]) {

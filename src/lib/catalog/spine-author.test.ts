@@ -30,7 +30,7 @@ describe('spineAuthor', () => {
 			'Gabriel José de la Concordia García Márquez'
 		];
 		for (const author of [...books.map((book) => book.author), ...long]) {
-			for (const width of [2.9, spineFor({ id: author, title: 'Titolo', author }).width, 5.6]) {
+			for (const width of [2.9, spineFor({ id: author, title: 'Title', author }).width, 5.6]) {
 				const { lines, size } = spineAuthor(author, width);
 				expect(size, author).toBeGreaterThan(0);
 				for (const line of lines) {

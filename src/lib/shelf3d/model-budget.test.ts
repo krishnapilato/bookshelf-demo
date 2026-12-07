@@ -35,7 +35,7 @@ test.each([
 	for (const primitive of primitives) {
 		expect(primitive.attributes).toHaveProperty('NORMAL');
 		expect(primitive.attributes).toHaveProperty('TEXCOORD_0');
-		// Ombre di contatto e spigoli consumati.
+		// Contact shading and worn edges.
 		expect(primitive.attributes).toHaveProperty('COLOR_0');
 	}
 });

@@ -1,4 +1,4 @@
-# Si compila per WASI e si esegue con Node: basta Rust, senza compilatori C né Visual Studio.
+# Builds for WASI and runs under Node: only Rust is needed, no C compiler or Visual Studio.
 [build]
 target = "wasm32-wasip1"
 

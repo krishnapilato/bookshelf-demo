@@ -1,17 +1,16 @@
-/** Il libro 3D e ciò che serve a disegnarlo: lo usano sia lo scaffale sia il volo nella scheda. */
+/** Shared book model loading, lighting, shadows and camera for the shelf and the dialog flight. */
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { GROUND_SHADOW, SHELF_DEPTH, WALL_GAP, WALL_SHADOW } from './measures.ts';
 
 export const TILT = THREE.MathUtils.degToRad(20);
 export const LEAN = 0.04;
-/** Distanza e altezza dell'osservatore, in pixel: più è vicino, più la prospettiva è forte. */
+/** Viewer distance and height in px; closer means stronger perspective. */
 const VIEW_DISTANCE = 1800;
 export const VIEW_HEIGHT = 360;
 
 const models = new Map<string, Promise<THREE.Group>>();
 
-/** Il modello si scarica una volta sola e resta in memoria per tutta la visita. */
 export function loadBookModel(url: string): Promise<THREE.Group> {
 	const known = models.get(url);
 	if (known) return known;
@@ -27,14 +26,14 @@ export function loadBookModel(url: string): Promise<THREE.Group> {
 }
 
 export function addLights(scene: THREE.Scene): THREE.DirectionalLight[] {
-	// Luce del giorno neutra, come lo sfondo azzurrino dell'interfaccia: niente legno caldo che tinge i colori.
+	// Neutral daylight matching the UI background, so spine colours stay true.
 	scene.add(new THREE.HemisphereLight(0xffffff, 0xc9ced6, 1.6));
 	const key = new THREE.DirectionalLight(0xfffcf7, 1.6);
-	// Quasi di fronte e dall'alto: l'ombra cade corta, dietro e sotto i libri, mai come un blocco di lato.
+	// Near-frontal and high: short shadows behind and below the books.
 	key.position.set(-200, 1100, 1400);
 	const top = new THREE.DirectionalLight(0xffffff, 0.8);
 	top.position.set(300, 1500, -500);
-	// Una sola mappa ombre: il riempimento superiore non ridisegna tutti i libri.
+	// Only the key light casts shadows; a second shadow map would redraw every book.
 	for (const light of [key]) {
 		light.castShadow = true;
 		const resolution = window.innerWidth < 900 ? 1024 : 2048;
@@ -49,7 +48,7 @@ export function addLights(scene: THREE.Scene): THREE.DirectionalLight[] {
 	return [key, top];
 }
 
-/** Illuminazione relativa alla base: stesso aspetto nel canvas dello scaffale e del volo. */
+/** Lights follow the floor so every surface looks the same. */
 export function placeLights(lights: THREE.DirectionalLight[], floor: number): void {
 	for (const [index, light] of lights.entries()) {
 		light.position.y = floor + (index === 0 ? 1100 : 1500);
@@ -79,18 +78,17 @@ export function matchingEyeHeight(
 function shadowCatcher(opacity: number): THREE.Mesh {
 	const mesh = new THREE.Mesh(
 		new THREE.PlaneGeometry(1, 1),
-		// Riceve ombre e basta: non deve coprire la tavola e i fianchi, che arrivano più indietro.
+		// Shadows only; must not occlude the plank or the book sides behind it.
 		new THREE.ShadowMaterial({ color: 0x1c2733, opacity, depthWrite: false })
 	);
 	mesh.receiveShadow = true;
 	return mesh;
 }
 
-/** Dove cadono le ombre dei libri: la mensola sotto e la parete dietro. Trasparente, il resto è della pagina. */
+/** Transparent shadow catchers: shelf below and wall behind. */
 export interface ShadowRoom {
-	/** `floor` è la base dei libri; larghezza e altezza sono quelle della vista. */
 	place: (floor: number, width: number, height: number) => void;
-	/** 0 nessuna ombra, 1 quella dello scaffale. `ground`: anche in terra, se non c'è la tavola a riceverle. */
+	/** 0–1. `ground` also enables the floor catcher when no 3D plank receives shadows. */
 	setStrength: (strength: number, ground: boolean) => void;
 	dispose: () => void;
 }
@@ -102,11 +100,9 @@ export function createShadowRoom(scene: THREE.Scene): ShadowRoom {
 	scene.add(ground, wall);
 	return {
 		place(floor, width, height) {
-			// Solo il piano della mensola riceve ombra: davanti ai libri non c'è niente su cui cadere.
 			ground.scale.set(width * 3, SHELF_DEPTH, 1);
 			ground.position.set(0, floor, -SHELF_DEPTH / 2);
-			// La parete subito dietro i dorsi: l'ombra resta un alone stretto, non si allunga di lato.
-			// Alta tre volte la vista e appoggiata sulla mensola: sotto il bordo non riceve ombre.
+			// Standing on the shelf, so nothing below the edge receives shadow.
 			wall.scale.set(width * 3, height * 3, 1);
 			wall.position.set(0, floor + height * 1.5, -WALL_GAP);
 		},
@@ -133,17 +129,14 @@ export function createRenderer(canvas: HTMLCanvasElement): THREE.WebGLRenderer {
 		powerPreference: 'low-power'
 	});
 	renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
-	// Senza, la prima pulizia sarebbe nera e piena: un lampo scuro al primo disegno.
+	// Avoids a black flash on the first clear.
 	renderer.setClearColor(0x000000, 0);
 	renderer.shadowMap.enabled = true;
 	renderer.shadowMap.type = THREE.PCFShadowMap;
 	return renderer;
 }
 
-/**
- * Camera con l'obiettivo decentrato: l'osservatore sta un po' più in alto, ma sul piano z=0
- * un'unità resta un pixel della pagina, così i libri 3D cadono esattamente sui loro bottoni.
- */
+/** Off-axis camera: the eye sits higher, yet one unit on z=0 is one page pixel, so 3D books align with their buttons. */
 export function alignCamera(
 	camera: THREE.PerspectiveCamera,
 	width: number,

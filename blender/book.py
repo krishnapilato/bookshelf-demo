@@ -1,18 +1,18 @@
-"""Modello 3D del libro per lo scaffale di Bookshelf.
+"""3D book model for the Bookshelf shelf.
 
-Uso:  npm run model  (due volte: il libro in mano e, con meno geometria, quelli sullo scaffale)
-oppure: blender -b --factory-startup -P blender/book.py -- static/models/book.glb
+Usage:  npm run model  (twice: the book in hand and, with less geometry, the ones on the shelf)
+or:     blender -b --factory-startup -P blender/book.py -- static/models/book.glb
 
-Legatura cartonata completa: piatti rigidi con angoli arrotondati e appena imbarcati, cerniere incassate,
-risguardi, dorso tondo con le cuffie, blocco a fascicoli con fogli sfalsati e taglio concavo, capitelli bicolori.
-Nei vertici (colore) ci sono le ombre di contatto e gli spigoli consumati: nessuna immagine incorporata.
-Le parti vengono unite per materiale per contenere le draw call; nel libro in mano copertina e dorso restano a sé, perché si muovono.
+Full case binding: rigid boards with rounded, slightly warped corners, sunken hinges, endpapers, a rounded spine with
+headcaps, a text block in signatures with staggered leaves and a concave fore edge, two-tone headbands.
+Vertex colours carry contact shadows and worn edges: no embedded images.
+Parts are merged per material to limit draw calls; in the hand-held book the cover and spine stay separate, since they move.
 
-Convenzioni lette dall'app (src/lib/shelf3d/scene.ts):
-- altezza 1, spessore SPINE_THICKNESS; l'app scala ogni libro sulle sue misure;
-- origine sullo spigolo in basso del dorso: è il perno quando il libro si piega verso chi guarda;
-- materiali "Label" (faccia del dorso, UV 0..1), "Cover" (piatti), "Pages" (taglio delle pagine).
-In glTF (Y in alto) il dorso guarda verso +Z e il libro si estende verso -Z.
+Conventions the app relies on (src/lib/shelf3d/scene.ts):
+- height 1, thickness SPINE_THICKNESS; the app scales each book to its own size;
+- origin on the bottom spine edge: the pivot when the book tips towards the viewer;
+- materials "Label" (spine face, UV 0..1), "Cover" (boards), "Pages" (page edges).
+In glTF (Y up) the spine faces +Z and the book extends towards -Z.
 """
 
 import math
@@ -26,14 +26,14 @@ BOOK_DEPTH = 0.7
 BOARD = 0.012
 OVERHANG = 0.014
 SPINE_BULGE = 0.016
-# Il dorso è una lastra sottile e curva, staccata dalle pagine; anche il blocco è tondo, dietro quanto incavato davanti.
+# The spine is a thin curved slab apart from the pages; the block is as rounded at the back as it is hollow at the front.
 SPINE_BOARD = 0.0055
 BLOCK_BACK = 0.033
 BLOCK_ROUND = 0.017
 SPINE_SEGMENTS = 8 if "--shelf" in sys.argv else 24
 CORNER = 0.011
 WARP = 0.0022
-# Sullo scaffale un libro è largo trenta pixel: un terzo della geometria si vede uguale e costa un terzo.
+# On the shelf a book is thirty pixels wide: a third of the geometry looks the same and costs a third.
 SHELF = "--shelf" in sys.argv
 
 
@@ -46,7 +46,7 @@ def material(name, rgb, roughness):
 
 
 def planar_uvs(bm, x, y, z):
-    """UV 0..1 proiettate su ogni faccia secondo il suo asse principale."""
+    """UV 0..1 projected on each face along its dominant axis."""
     uv = bm.loops.layers.uv.new("UVMap")
     span = lambda value, lo, hi: (value - lo) / (hi - lo)
     for face in bm.faces:
@@ -92,7 +92,7 @@ def add_object(name, bm, materials, bevel=0.0):
 
 
 def spine(cover, label):
-    """Dorso curvo: la faccia verso chi guarda (-Y in Blender) si gonfia al centro."""
+    """Curved spine: the face towards the viewer (-Y in Blender) bulges in the middle."""
     half = SPINE_THICKNESS / 2
     x, y, z = (-half, half), (0.0, BOARD), (0.0, 1.0)
     bm = box_mesh(x, y, z, cuts_x=SPINE_SEGMENTS)
@@ -101,7 +101,7 @@ def spine(cover, label):
         if v.co.y < BOARD / 2:
             v.co.y -= SPINE_BULGE * round_
         else:
-            # Dentro segue la stessa curva: agli spigoli è il cartone dei piatti, al centro la sola lastra.
+            # The inside follows the same curve: board at the edges, just the slab in the middle.
             edge = min(1.0, max(0.0, (abs(v.co.x / half) - 0.7) / 0.13))
             edge = edge * edge * (3 - 2 * edge)
             v.co.y = SPINE_BOARD + (BOARD - SPINE_BOARD) * edge - SPINE_BULGE * round_
@@ -121,7 +121,7 @@ def flat_box(name, x, y, z, mat, bevel=0.0):
 
 
 def rounded_outline(y0, y1, z0, z1, radius, steps=5):
-    """Contorno del piatto: diritto verso il dorso, angoli arrotondati sul taglio davanti."""
+    """Board outline: straight at the spine, rounded corners at the fore edge."""
     points = [(y0, z0)]
     for cy, cz, start in ((y1 - radius, z0 + radius, -90), (y1 - radius, z1 - radius, 0)):
         for i in range(steps + 1):
@@ -132,11 +132,11 @@ def rounded_outline(y0, y1, z0, z1, radius, steps=5):
 
 
 def board(side, cover, printed):
-    """Un vero incavo longitudinale vicino al dorso, con piatto e costa arrotondati."""
+    """A real groove along the spine, with rounded board and joint."""
     half = SPINE_THICKNESS / 2
     bm = bmesh.new()
-    # La cerniera: tela che scende nel canale e risale sul cartone.
-    # Comincia un poco dentro la spalla del dorso: tra i due non si vede attraverso.
+    # The hinge: cloth dipping into the groove and back up onto the board.
+    # It starts slightly inside the spine's shoulder, so there is no see-through gap.
     channel = [(BOARD - 0.007, 0), (0.02, 0), (0.028, -0.0016), (0.034, -0.0042), (0.041, -0.005),
                (0.048, -0.0042), (0.056, -0.0012), (0.063, 0)]
     rings = []
@@ -149,11 +149,11 @@ def board(side, cover, printed):
         for j in range(4):
             face = bm.faces.new((a[j], a[(j + 1) % 4], b[(j + 1) % 4], b[j]))
             face.smooth = True
-    # Il cartone: rigido, ma non perfettamente piano (l'umidità lo imbarca di un soffio).
+    # The board: rigid but not perfectly flat (humidity warps it a touch).
     outline = rounded_outline(0.063, BOOK_DEPTH, 0.0, 1.0, CORNER, 2 if SHELF else 5)
     rows = 2 if SHELF else 10
     def warp(y, z):
-        # Solo fuori: dentro il risguardo è incollato piatto, e il cartone non lo deve bucare.
+        # Outside only: the endpaper is glued flat inside and the board must not poke through it.
         if not outer_face:
             return 0
         t = (y - 0.063) / (BOOK_DEPTH - 0.063)
@@ -191,7 +191,7 @@ def board(side, cover, printed):
             continue
         for loop in face.loops:
             u = (loop.vert.co.y - 0.063) / (BOOK_DEPTH - 0.063)
-            # Atlas: fronte a sinistra, retro a destra; entrambi leggibili dall'esterno.
+            # Atlas: front on the left, back on the right, both readable from outside.
             if side < 0:
                 u = 1 - u
             loop[uv].uv = ((u + (1 if side > 0 else 0)) / 2, loop.vert.co.z)
@@ -199,7 +199,7 @@ def board(side, cover, printed):
 
 
 def page_block(pages):
-    """Fascicoli accennati nella sagoma, non centinaia di fogli con draw call separate."""
+    """Signatures hinted in the silhouette, not hundreds of leaves with separate draw calls."""
     half = SPINE_THICKNESS / 2 - BOARD - 0.002
     bm = bmesh.new()
     rings = []
@@ -208,7 +208,7 @@ def page_block(pages):
     for i in range(steps + 1):
         t = i / steps
         x = -half + 2 * half * t
-        # Ogni fascicolo è un piccolo dorso tondo; i fogli non sono mai perfettamente pari.
+        # Each signature is a small rounded spine; leaves are never perfectly even.
         fold = 0.0013 * abs(math.sin(math.pi * signatures * t)) ** 1.6
         uneven = 0.0005 * math.sin(i * 12.9898) * math.sin(i * 4.1414)
         fore = BOOK_DEPTH - OVERHANG - 0.010 * math.sin(t * math.pi) - fold - uneven
@@ -229,7 +229,7 @@ def page_block(pages):
 
 
 def headbands(cover, pages):
-    """Capitelli tondi in testa e al piede, con filo bicolore nella geometria."""
+    """Round headbands at head and tail, two-tone thread in the geometry."""
     half = SPINE_THICKNESS / 2 - BOARD - 0.002
     bm = bmesh.new()
     uv = bm.loops.layers.uv.new("UVMap")
@@ -254,13 +254,13 @@ def headbands(cover, pages):
 
 
 def shade(co, normal, kind):
-    """Ombre di contatto (scure) e spigoli consumati (chiari): moltiplicano il colore, 0.5 non cambia nulla."""
+    """Contact shadows (dark) and worn edges (light): they multiply the colour, 0.5 changes nothing."""
     half = SPINE_THICKNESS / 2
     x, y, z = co
     light = 0.5
     ends = min(z, 1 - z)
     if kind == "Pages":
-        # Vicino ai piatti e alla cucitura entra meno luce.
+        # Less light reaches near the boards and the sewing.
         light -= 0.10 * max(0.0, 1 - (half - BOARD - abs(x)) / 0.012)
         light -= 0.12 * max(0.0, min(1.0, 1 - (y - 0.033) / 0.05))
     elif kind == "Endpaper":
@@ -268,7 +268,7 @@ def shade(co, normal, kind):
     else:
         groove = max(0.0, 1 - abs(y - 0.041) / 0.017)
         light -= 0.17 * groove * (1 if abs(x) > half * 0.7 else 0)
-        # Dove le mani e il ripiano strofinano: cuffie del dorso, spigoli e angoli dei piatti.
+        # Where hands and the shelf rub: headcaps, board edges and corners.
         rub = max(0.0, 1 - ends / 0.016)
         rub = max(rub, max(0.0, 1 - (BOOK_DEPTH - y) / 0.012))
         corner = max(0.0, 1 - ends / 0.05) * max(0.0, 1 - (BOOK_DEPTH - y) / 0.05)
@@ -292,7 +292,7 @@ def paint(obj):
 
 
 def merge_parts(name, parts):
-    """Applica gli smussi, unisce la geometria: glTF esporta una primitiva per materiale."""
+    """Applies bevels and merges geometry: glTF exports one primitive per material."""
     bpy.ops.object.select_all(action="DESELECT")
     for part in parts:
         part.select_set(True)
@@ -301,7 +301,7 @@ def merge_parts(name, parts):
     bpy.ops.object.join()
     obj = bpy.context.object
     obj.name = name
-    # Normali pesate: superfici piane e riflesso morbido sui bordi.
+    # Weighted normals: flat faces with soft highlights on the edges.
     normal = obj.modifiers.new("Weighted corner normals", "WEIGHTED_NORMAL")
     normal.keep_sharp = True
     bpy.ops.object.modifier_apply(modifier=normal.name)
@@ -328,7 +328,7 @@ def build():
     if not SHELF:
         headbands(cover, pages)
     parts = list(bpy.context.scene.objects)
-    # In mano il libro si apre: copertina e dorso si muovono, e sono oggetti a sé. Sullo scaffale è tutto uno.
+    # In hand the book opens, so cover and spine are separate objects. On the shelf it is all one.
     cover_parts = [] if SHELF else [part for part in parts if part.name.startswith("Cover")]
     spine_parts = [] if SHELF else [part for part in parts if part.name == "Spine"]
     merge_parts("BoundBook", [part for part in parts if part not in cover_parts + spine_parts])
@@ -342,4 +342,4 @@ if __name__ == "__main__":
     build()
     bpy.ops.export_scene.gltf(filepath=output, export_format="GLB", export_apply=True, export_yup=True,
                               export_vertex_color="ACTIVE", export_all_vertex_colors=False)
-    print(f"Modello esportato in {output}")
+    print(f"Model exported to {output}")

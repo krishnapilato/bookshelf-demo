@@ -1,22 +1,22 @@
-/** L'età di un libro si vede: la carta ingiallisce e il rivestimento si consuma dove lo si tocca. */
+/** Ageing: yellowed paper and worn cloth. */
 import * as THREE from 'three';
 
-/** Dopo quanti anni un libro è vecchio quanto può sembrare. */
+/** Years until a book looks as old as it can. */
 const OLD = 70;
 
-/** 0 nuovo, 1 molto vissuto. Senza anno, un libro di mezza età. */
+/** 0 new, 1 well-worn; unknown years count as middle-aged. */
 export function age(year: number | null, now = new Date().getFullYear()): number {
 	if (year === null) return 0.3;
 	return Math.min(1, Math.max(0, (now - year) / OLD));
 }
 
-/** Da bianco avorio a paglierino: la carta vecchia è più calda e appena più scura, mai marrone. */
+/** Ivory to straw: warmer and slightly darker, never brown. */
 export function ageTint(year: number | null): THREE.Color {
 	const t = age(year);
 	return new THREE.Color(1 - 0.03 * t, 1 - 0.08 * t, 1 - 0.22 * t);
 }
 
-/** Un caso ripetibile: lo stesso libro ha sempre gli stessi segni. */
+/** Seeded PRNG so a book always shows the same marks. */
 export function seeded(text: string): () => number {
 	let state = 0x811c9dc5;
 	for (const char of text) state = Math.imul(state ^ char.charCodeAt(0), 0x01000193);

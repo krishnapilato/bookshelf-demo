@@ -1,7 +1,4 @@
-/**
- * Come lo scaffale cambia libri: chi non serve più viene sfilato verso l'alto, chi resta scorre al suo posto nuovo
- * passando davanti agli altri, chi arriva cade dall'alto e si assesta. Solo conti, provati in shuffle.test.ts.
- */
+/** 3D shelf rearranging moves: leaving books rise out, staying books glide to their new slot, new books drop in. */
 import type { BookPose } from './engine.ts';
 
 export type Move =
@@ -9,15 +6,13 @@ export type Move =
 	| { kind: 'glide'; start: number; ms: number; from: From }
 	| { kind: 'drop'; start: number; ms: number; from: From | null; landed: boolean };
 
-/** Da dove parte: chi era già in movimento non salta, riprende da lì. */
+/** Starting pose, so a book already in motion continues without a jump. */
 export type From = Pick<BookPose, 'x' | 'y' | 'z' | 'tilt' | 'roll'>;
 
-/** Dov'è adesso, e cosa è successo in questo istante. */
 export interface Moved {
 	pose: BookPose;
-	/** Ha finito di muoversi. */
 	done: boolean;
-	/** Ha appena toccato il ripiano: quanto forte, 0–1. Zero altrimenti. */
+	/** Impact strength 0–1 on the frame it lands, else 0. */
 	hit: number;
 }
 
@@ -29,22 +24,20 @@ const GLIDE_STEP_MS = 9;
 const DROP_MS = 820;
 const DROP_STEP_MS = 40;
 const MAX_DROP_MS = 1000;
-/** Chi resta parte quando i primi si sono già sollevati; chi arriva, quando il posto si è aperto. */
 const GLIDE_AFTER_MS = 150;
 const DROP_AFTER_MS = 330;
-/** Da quanto in alto cade, in altezze di libro: anche la sua ombra, più in basso, comincia fuori vista. */
+/** Drop height in book heights, high enough that the shadow also starts off-screen. */
 const ABOVE = 1.15;
-/** Quanta parte della caduta è in aria: il resto è il rimbalzo. */
+/** Share of the drop spent falling; the rest is the bounce. */
 const FALL = 0.56;
 
 const clamp01 = (n: number): number => Math.min(1, Math.max(0, n));
 const easeInOut = (t: number): number => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
 
-/** Un libro per volta, ma tutti insieme non durano mai troppo. */
+/** Stagger capped so the whole group never takes too long. */
 const turn = (index: number, count: number, step: number, most: number): number =>
 	index * Math.min(step, most / Math.max(1, count));
 
-/** `weight`: 0 sottile, 1 spesso. */
 export function rise(now: number, index: number, count: number, spin: number): Move {
 	return { kind: 'rise', start: now + turn(index, count, RISE_STEP_MS, MAX_RISE_MS), ms: RISE_MS, spin };
 }
@@ -55,19 +48,18 @@ export function glide(now: number, index: number, from: From, toX: number, leavi
 	return { kind: 'glide', start, ms: GLIDE_MS + far, from };
 }
 
-/** `first`: lo scaffale era vuoto, nessuno deve fare posto. */
+/** `first`: the shelf was empty, so no one needs to make room. */
 export function drop(now: number, index: number, count: number, first: boolean): Move {
 	const start = now + (first ? 60 : DROP_AFTER_MS) + turn(index, count, DROP_STEP_MS, MAX_DROP_MS);
 	return { kind: 'drop', start, ms: DROP_MS, from: null, landed: false };
 }
 
-/** Era a mezz'aria, e adesso serve di nuovo: cade da lì. */
+/** A book caught mid-air that is needed again falls from where it is. */
 export function fall(now: number, from: From): Move {
 	return { kind: 'drop', start: now, ms: DROP_MS, from, landed: false };
 }
 
 function risen(move: Extract<Move, { kind: 'rise' }>, pose: BookPose, t: number): Moved {
-	// Prima cede piano, come tirato; poi se ne va.
 	const up = t ** 2.6;
 	const loose = Math.sin(Math.PI * Math.min(1, t * 1.4));
 	return {
@@ -88,11 +80,10 @@ function glided(move: Extract<Move, { kind: 'glide' }>, pose: BookPose, t: numbe
 	const way = easeInOut(t);
 	const { from } = move;
 	const distance = pose.x - from.x;
-	/** Quanto resta di come stava prima. */
 	const rest = (1 - t) ** 3;
 	const bow = Math.sin(Math.PI * t);
 	const far = Math.min(1, Math.abs(distance) / 420);
-	// Si sporge di più chi va più lontano: passa davanti a chi si muove poco.
+	// Books travelling further come further forward, passing in front of the others.
 	const speed = bow ** 2;
 	return {
 		done: false,
@@ -103,7 +94,6 @@ function glided(move: Extract<Move, { kind: 'glide' }>, pose: BookPose, t: numbe
 			y: pose.y + (from.y - pose.y) * rest - bow * (8 + 34 * far),
 			z: pose.z + from.z * rest + bow * (26 + 150 * far),
 			tilt: pose.tilt + from.tilt * rest + bow * 0.3 * far,
-			// Pende all'indietro rispetto al moto, come un libro spinto dal basso.
 			roll: pose.roll + from.roll * rest + Math.sign(distance) * speed * 0.16 * far
 		}
 	};
@@ -127,7 +117,7 @@ function dropped(move: Extract<Move, { kind: 'drop' }>, pose: BookPose, t: numbe
 			}
 		};
 	}
-	// Un rimbalzo, e uno che quasi non si vede: sottile di più, spesso appena.
+	// Thin books bounce more than thick ones.
 	const rest = (t - FALL) / (1 - FALL);
 	const bounce = Math.abs(Math.sin(rest * Math.PI * 2)) * (1 - rest) ** 2.2 * pose.height * 0.028 * light;
 	const hit = move.landed ? 0 : 0.45 + 0.55 * (1 - light);
@@ -135,7 +125,7 @@ function dropped(move: Extract<Move, { kind: 'drop' }>, pose: BookPose, t: numbe
 	return { done: t >= 1, hit, pose: { ...pose, y: pose.y - bounce } };
 }
 
-/** La posa di adesso, per un libro il cui posto di riposo è `pose`. */
+/** Current pose for a book whose resting pose is `pose`. */
 export function moved(move: Move, pose: BookPose, now: number): Moved {
 	const t = clamp01((now - move.start) / move.ms);
 	if (move.kind === 'rise') return risen(move, pose, t);

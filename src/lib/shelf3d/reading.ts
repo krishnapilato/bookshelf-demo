@@ -1,81 +1,74 @@
-/**
- * Il libro che si apre e le pagine che si voltano: solo conti, provati in reading.test.ts.
- * Angoli in radianti attorno al dorso: 0 chiuso (a destra), π del tutto a sinistra.
- */
+/** Opening and page-turning simulation. Angles in radians around the spine: 0 shut (right), π fully left. */
 
-/** La copertina aperta non arriva a piatto: il cartone resta appena sollevato. */
+/** The open cover stops just short of flat. */
 export const COVER_OPEN = 3.02;
-/** Una pagina girata si appoggia sulla copertina, appena sopra. */
+/** Turned pages rest just above the cover. */
 const LEAF_GAP = 0.012;
-/** La pagina dopo si muove quando quella prima è già passata: si voltano in fila, non a blocco. */
+/** Each page starts once the previous one has passed, so they turn in sequence. */
 const FOLLOW = 0.8;
-/** Quanto in fretta tornano al loro posto (molla smorzata, 1/s²): il cartone pesa, la carta no. */
+/** Spring stiffness (1/s²): board is heavier than paper. */
 const COVER_PULL = 15;
 const LEAF_PULL = 19;
 const DAMPING = 0.95;
-/** L'aria piega la pagina in corsa: la parte libera resta indietro, o va avanti se la tira il dito. */
+/** Air drag bends a moving page: the free edge trails, or leads when pulled. */
 const AIR_BEND = 0.24;
 const FINGER_BEND = 0.3;
 const MAX_BEND = 0.85;
-/** Quanto si solleva, da sola, la copertina o la pagina che si può prendere. */
+/** Hover lift of a grabbable cover or page. */
 const COVER_NUDGE = 0.24;
 const LEAF_NUDGE = 0.05;
-/** In quanto l'angolo si arriccia, e quanto ne resta mentre il dito lo porta. */
+/** Corner curl time constant, and the curl kept while dragging. */
 const CURL_RATE = 9;
 const CURL_HELD = 0.45;
-/** Chiudendosi per tornare al suo posto, il libro non si fa aspettare. */
 const HURRY = 1.9;
-/** Chiudendosi la copertina non frena: arriva sulle pagine con la sua corsa, e ci batte. */
+/** The cover does not brake when shutting: it claps onto the pages. */
 const SHUT_REST = -0.14;
-/** Scosso, il libro si socchiude fin qui, e a questa velocità al massimo (rad/s): la mano lo tiene comunque. */
+/** Max opening angle and speed (rad/s) from shaking, since the hand keeps it closed. */
 const LOOSE_AT_MOST = 0.6;
 const MAX_JOLT = 8;
 const LOOSE_PULL = 34;
-/** Una pagina in corsa, rad/s, e la metà della sua strada. */
 const RACING = 0.9;
 const HALF_WAY = Math.PI / 2;
-/** Sotto questa velocità, e a questo angolo dal suo posto, è ferma. */
+/** Rest thresholds for speed and distance from target. */
 const STILL = 0.004;
 
 export interface Hinge {
 	angle: number;
 	speed: number;
-	/** Quanto è curva, radianti tra il dorso e il bordo libero. */
+	/** Bend in radians between spine and free edge. */
 	bend: number;
-	/** Quanto è arricciato l'angolo in basso, 0–1. */
+	/** Bottom-corner curl 0–1. */
 	curl: number;
 }
 
-/** Cosa tiene il dito: la copertina, una pagina, niente. */
 export type Held = 'cover' | number | null;
 
 export interface Reading {
 	readonly cover: Hinge;
 	readonly leaves: readonly Hinge[];
-	/** Quante pagine sono, o stanno andando, a sinistra. */
+	/** Pages on, or heading to, the left side. */
 	readonly turned: number;
 	readonly open: boolean;
 	readonly held: Held;
-	/** Solleva appena questa parte, per dire che si può prendere; null la lascia ricadere. */
+	/** Hover hint on a part; null lets it settle. */
 	nudge: Held;
-	/** `first`: la prima pagina da mostrare, saltando le guardie. */
+	/** `first`: the spread to land on, skipping endpapers. */
 	openAt: (first: number) => void;
-	/** `hurry`: più in fretta, perché deve tornare. */
+	/** `hurry`: faster, before returning to the shelf. */
 	shut: (hurry?: boolean) => void;
-	/** Avanti (1) o indietro (-1) di una pagina; falso se non ce ne sono più. */
+	/** False when there is no page in that direction. */
 	turn: (by: 1 | -1) => boolean;
 	hold: (what: Held) => void;
-	/** Il dito porta ciò che tiene a questo angolo. */
 	pull: (angle: number) => void;
-	/** Lasciato: va da dove è più vicino, o dove lo portava la mano. */
+	/** Settles to the nearer side, or wherever the throw carries it. */
 	letGo: () => void;
-	/** Un passo del tempo; falso quando tutto è fermo. */
+	/** False once everything is at rest. */
 	step: (ms: number) => boolean;
-	/** Quante pagine hanno passato la metà nell'ultimo passo, insieme ad altre in corsa: è una raffica. */
+	/** Pages that crossed the middle last step while others were also moving (a riffle). */
 	readonly riffled: number;
-	/** Uno strattone al libro chiuso: la copertina resta indietro di tanti rad/s, o (negativa) ci torna. */
+	/** A jerk on the closed book, in rad/s: positive lifts the cover, negative slams it. */
 	jolt: (push: number) => void;
-	/** Quanto forte la copertina ha battuto sulle pagine nell'ultimo passo, rad/s; zero se non ha battuto. */
+	/** Cover impact speed on the pages in the last step, rad/s; 0 if none. */
 	readonly clapped: number;
 }
 
@@ -91,9 +84,8 @@ class Pages implements Reading {
 	nudge: Held = null;
 	riffled = 0;
 	clapped = 0;
-	/** La copertina si muove per uno strattone, non perché qualcuno apre. */
+	/** The cover is moving from a jerk rather than being opened. */
 	private loose = false;
-	/** Dove il dito vuole ciò che tiene. */
 	private wanted = 0;
 	private pace = 1;
 
@@ -105,7 +97,7 @@ class Pages implements Reading {
 		if (push === 0 || this.open || this.held !== null || (push < 0 && !this.loose)) return;
 		this.loose = true;
 		this.cover.speed = clamp(this.cover.speed + push, -MAX_JOLT, MAX_JOLT);
-		// Le prime pagine la seguono, ognuna un poco meno.
+		// The first pages follow the cover, each a little less.
 		for (const [index, leaf] of this.leaves.entries())
 			leaf.speed = clamp(leaf.speed + push * (0.92 - index * 0.16), -MAX_JOLT, MAX_JOLT);
 	}
@@ -145,7 +137,7 @@ class Pages implements Reading {
 	letGo(): void {
 		const held = this.heldHinge();
 		if (held) {
-			// Conta anche la spinta: un colpo leggero basta a voltare.
+			// Momentum counts too: a light flick is enough to turn.
 			const goes = held.angle + held.speed * 0.25 > COVER_OPEN / 2;
 			if (this.held === 'cover') {
 				if (goes) this.openAt(Math.max(this.turned, 0));
@@ -157,10 +149,10 @@ class Pages implements Reading {
 
 	step(ms: number): boolean {
 		this.clapped = 0;
-		// Passi corti: la molla resta stabile anche se il computer salta un fotogramma.
+		// Fixed small substeps keep the spring stable through dropped frames.
 		const before = this.leaves.map(({ angle }) => angle);
 		let left = (Math.min(ms, 100) / 1000) * this.pace;
-		// Il primo fotogramma può avere lo stesso istante dell'inizio: non vuol dire che sia tutto fermo.
+		// A zero-length first step does not mean everything is at rest.
 		let going = left <= 0;
 		while (left > 0) {
 			const dt = Math.min(left, 1 / 120);
@@ -186,7 +178,7 @@ class Pages implements Reading {
 			const limit = this.limit(index);
 			going =
 				this.move(leaf, Math.min(this.leafRest(index), limit), this.held === index, LEAF_PULL, dt) || going;
-			// La copertina che si chiude, e le pagine sotto, spingono: nessuna le attraversa.
+			// A closing cover pushes the pages beneath it instead of passing through them.
 			if (leaf.angle > limit) {
 				leaf.angle = limit;
 				leaf.speed = Math.min(leaf.speed, 0);
@@ -200,7 +192,7 @@ class Pages implements Reading {
 	private moveCover(dt: number): boolean {
 		const { cover } = this;
 		const rest = this.coverRest();
-		// Scosso, è la mano a tenerlo stretto: si richiude in fretta, e ribatte.
+		// When shaken, the hand holds it shut: it recloses quickly and claps again.
 		const going = this.move(cover, rest, this.held === 'cover', this.loose ? LOOSE_PULL : COVER_PULL, dt);
 		if (this.loose) this.keepLoose();
 		cover.angle = clamp(cover.angle, 0, COVER_OPEN);
@@ -219,7 +211,7 @@ class Pages implements Reading {
 		cover.speed = Math.min(0, cover.speed);
 	}
 
-	/** Verso il posto suo, o dietro al dito. Vero finché si muove. */
+	/** Springs towards its target, or follows the finger. True while moving. */
 	private move(part: Hinge, rest: number, held: boolean, pull: number, dt: number): boolean {
 		const goal = held ? this.wanted : rest;
 		const stiff = held ? pull * 14 : pull;
@@ -235,7 +227,6 @@ class Pages implements Reading {
 		return false;
 	}
 
-	/** L'angolo si arriccia sotto il dito, e si stende quando nessuno lo tocca. */
 	private curl(leaf: Hinge, index: number, dt: number): boolean {
 		const touched = this.open && this.nudge === index ? 1 : 0;
 		const goal = this.held === index ? CURL_HELD : touched;
@@ -245,7 +236,7 @@ class Pages implements Reading {
 		return false;
 	}
 
-	/** La copertina aspetta che le pagine siano quasi tornate; poi si chiude e accompagna le ultime. */
+	/** The cover waits until the pages are nearly back, then shuts along with the last ones. */
 	private coverRest(): number {
 		if (this.open) return COVER_OPEN;
 		if (this.nudge === 'cover') return COVER_NUDGE;
@@ -273,25 +264,21 @@ export function createReading(count: number): Reading {
 	return new Pages(count);
 }
 
-/**
- * Quanta luce arriva su una pagina, a questa distanza dalla cucitura (0–1), se quella davanti è aperta di tanti
- * radianti: nello spicchio stretto ne entra poca, e in fondo alla piega c'è sempre un filo d'ombra.
- */
+/** Light reaching a page at `along` (0 gutter to 1 edge) when the facing leaf is `gap` radians away. */
 export function wedgeLight(gap: number, along: number): number {
 	const narrow = clamp(1 - gap / 2.3, 0, 1);
 	return 1 - 0.46 * narrow * Math.exp(-along * 1.5) - 0.12 * Math.exp(-along * 13);
 }
 
-/** Un punto della pagina vista di taglio: dal dorso (`along` 0) al bordo libero (1). */
+/** A point of the page cross-section. */
 export interface SheetPoint {
 	out: number;
 	back: number;
 }
 
 /**
- * La forma di una pagina: parte piegata verso l'alto vicino alla cucitura, si stende, e la curva della corsa la porta
- * avanti o indietro. Lunga sempre uguale: la carta si piega, non si allunga. In nessun punto è più aperta di `cover`, la
- * copertina: altrimenti la bucherebbe.
+ * Page cross-section: curved up near the gutter, then flat, bent by motion. Length is preserved (paper bends, it does
+ * not stretch) and no point opens past `cover`, which it would otherwise pierce.
  */
 export function sheetShape(
 	{ angle, bend }: Hinge,
@@ -300,7 +287,7 @@ export function sheetShape(
 	cover = Math.PI
 ): SheetPoint[] {
 	const points: SheetPoint[] = [{ out: 0, back: 0 }];
-	// Sotto una copertina quasi chiusa non c'è posto per la piega: il foglio resta steso.
+	// Under a nearly shut cover there is no room to bend.
 	const room = clamp((cover - 0.15) / 0.9, 0, 1);
 	const side = Math.cos(angle) * room;
 	let out = 0;
@@ -316,22 +303,19 @@ export function sheetShape(
 	return points;
 }
 
-/** Quanto si arriccia al massimo l'angolo, e il raggio della curva, in lunghezze di pagina. */
+/** Max curl and curl radius, in page lengths. */
 const CURL_DEPTH = 0.3;
 const CURL_RADIUS = 0.07;
-/** La piega corre in diagonale: l'angolo libero in basso viene avanti per primo. */
+/** The fold runs diagonally, so the free bottom corner leads. */
 const CURL_ALONG = 0.8;
 const CURL_DOWN = 0.6;
 
-/** Un punto della pagina, con la sua altezza dal piede (in lunghezze di pagina). */
+/** A page point with its height from the foot, in page lengths. */
 export interface CurledPoint extends SheetPoint {
 	up: number;
 }
 
-/**
- * Dove va un punto se l'angolo in basso si arriccia: oltre la piega la carta gira attorno a un cilindro. `null` se quel
- * punto non si muove.
- */
+/** Where a point goes when the bottom corner curls around a cylinder past the fold; `null` if unaffected. */
 export function curled(
 	points: readonly SheetPoint[],
 	column: number,
@@ -353,7 +337,7 @@ export function curled(
 	if (!a || !b) return null;
 	const t = place - before;
 	const tangent = Math.atan2(b.out - a.out, b.back - a.back);
-	// Verso chi legge: a destra è davanti al foglio, a sinistra è dietro.
+	// Towards the reader: in front of the leaf on the right, behind it on the left.
 	const side = angle > Math.PI / 2 ? -1 : 1;
 	const lift = raised * length * side;
 	return {

@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { bookDialog, findBook, settled } from './helpers.ts';
 
-// Il sito è di un ente pubblico: le linee guida AgID chiedono WCAG 2.1 livello AA.
+// A public-sector site: the AgID guidelines require WCAG 2.1 level AA.
 const WCAG_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
 async function violations(page: Page) {
@@ -18,7 +18,7 @@ test('the catalog meets WCAG 2.1 AA', async ({ page }) => {
 });
 
 test('an open book meets WCAG 2.1 AA', async ({ page }) => {
-	await (await findBook(page, 'Il quaderno blu')).click();
+	await (await findBook(page, 'The Blue Notebook')).click();
 	await expect(bookDialog(page)).toBeVisible();
 	await page.waitForTimeout(1500);
 	expect(await violations(page)).toStrictEqual([]);
@@ -30,7 +30,7 @@ test('the catalog as a list meets WCAG 2.1 AA', async ({ page }) => {
 });
 
 test('the book flies in 3D even when the system asks for reduced motion', async ({ page }) => {
-	// Conta i fotogrammi disegnati sul canvas del volo: un libro fermo ne disegna uno, un volo decine.
+	// Counts frames drawn on the flight canvas: a still book draws one, a flight dozens.
 	await page.addInitScript(() => {
 		const counter = { frames: 0 };
 		Object.assign(window, { flight: counter });
@@ -54,7 +54,7 @@ test('the book flies in 3D even when the system asks for reduced motion', async 
 		});
 	});
 	await page.emulateMedia({ reducedMotion: 'reduce' });
-	const book = await findBook(page, 'Il quaderno blu');
+	const book = await findBook(page, 'The Blue Notebook');
 	await expect(page.locator('.books.in-3d')).toBeAttached({ timeout: 15_000 });
 	await book.click();
 

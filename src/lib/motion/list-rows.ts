@@ -1,12 +1,10 @@
-/** Le righe dell'elenco che si aprono e si chiudono dietro al loro dorso (WAAPI: si fermano da sole). */
+/** List rows that unfold from behind their mini spine. */
 const REVEAL_EASE = 'cubic-bezier(.2,.7,.1,1)';
-/** La riga chiusa: resta scoperto solo il posto del dorso. */
+/** Closed: only the spine slot shows. */
 const CLOSED = 'inset(8px calc(100% - 48px) 8px 8px round 16px)';
 const OPEN = 'inset(0 0 0 0 round 16px)';
-/** Ciò che entra in scena una cosa dopo l'altra. */
 const TEXTS = '.title, .author, .year';
 
-/** La riga nasce da dietro il dorso: prima la sua carta, poi titolo, autore e anno, uno dopo l'altro. */
 export function openRow(row: HTMLElement): void {
 	row.style.visibility = 'visible';
 	row.animate(
@@ -27,7 +25,6 @@ export function openRow(row: HTMLElement): void {
 	}
 }
 
-/** E si richiude dove era nata. */
 export function closeRow(row: HTMLElement, delay: number): void {
 	const timing = { delay, fill: 'both', easing: 'cubic-bezier(.4,0,.6,1)' } as const;
 	for (const text of row.querySelectorAll(TEXTS)) {

@@ -1,4 +1,4 @@
-/** Quali libri volano da una vista all'altra, e da dove partono: ciò che si legge dalla pagina prima di muoverli. */
+/** Picks which books fly between views and reads their starting poses from the DOM. */
 import type { ShelfItem } from '#lib/catalog/shelf.ts';
 import { NEARBY_PX } from '#lib/shelf3d/measures.ts';
 import type { BookPose } from '#lib/shelf3d/engine.ts';
@@ -6,17 +6,16 @@ import type { Path } from './flight-path.ts';
 import { reachFrom } from './reach.ts';
 import { listOf, shelfEm, spineOf } from './shelf-dom.ts';
 
-/** Una riga dell'elenco è alta almeno così: decide quante ce ne possono stare. */
+/** Minimum list row height. */
 const ROW_PX = 60;
 
 export interface Traveller {
 	item: ShelfItem;
-	/** Dov'è adesso. */
 	pose: BookPose;
 	home: BookPose;
-	/** Si vedeva nella vista di partenza. */
+	/** Visible in the starting view. */
 	visible: boolean;
-	/** Si vedeva, o spunta appena i libri si sporgono: deve andarsene con gli altri. */
+	/** Visible or just past the edge (shows in 3D): must leave with the rest. */
 	near: boolean;
 	flight: (Path & { start: number; landed: boolean }) | null;
 }
@@ -44,7 +43,7 @@ function inside({ x, y, thickness, height }: BookPose, margin = 0): boolean {
 	);
 }
 
-/** Il centro del dorso è nella parte che si vede: oltre il bordo di chi scorre non si vede più. */
+/** Whether the spine's centre is inside its scroller's visible area. */
 function seen(spine: HTMLElement, pose: BookPose): boolean {
 	const scroller = spine.closest('.scroller')?.getBoundingClientRect();
 	if (!inside(pose) || !scroller) return false;
@@ -53,19 +52,17 @@ function seen(spine: HTMLElement, pose: BookPose): boolean {
 		: pose.x > scroller.left && pose.x < scroller.right;
 }
 
-/** Sullo scaffale conta anche chi sta appena oltre i bordi: in 3D sporge, e la fila non deve finire a metà. */
 export function near(spine: HTMLElement, pose: BookPose): boolean {
 	return listOf(spine) ? seen(spine, pose) : inside(pose, NEARBY_PX);
 }
 
-/** Nell'elenco chi non si vede aspetta appena oltre la finestra, intero: nessuno appare o svanisce a mezz'aria. */
+/** Off-screen list rows start/end just beyond the viewport so nothing pops in mid-air. */
 export function offstage(spine: HTMLElement, pose: BookPose): BookPose {
 	if (!listOf(spine)) return pose;
 	const gap = pose.height * 1.2;
 	return { ...pose, y: pose.y < window.innerHeight / 2 ? -gap : window.innerHeight + gap };
 }
 
-/** Quelli che si vedono in una delle due viste, o ne spuntano: tanti quanti ne entrano nella finestra. */
 export function travellers(items: readonly ShelfItem[]): Traveller[] {
 	const all = items.flatMap((item): Traveller[] => {
 		const element = spineOf(item.book.id);

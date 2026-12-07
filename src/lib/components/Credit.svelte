@@ -5,7 +5,6 @@
 </p>
 
 <style>
-	/* Discreto, sotto la ricerca: lo scaffale resta protagonista. */
 	p {
 		margin: 2px 0 0;
 		font-size: calc(12px * var(--ui-scale));
@@ -14,7 +13,7 @@
 		color: var(--md-on-surface-variant);
 	}
 
-	/* La riga è sottile, il bersaglio no: l'area da toccare si allarga senza occupare spazio. */
+	/* Enlarges the touch target without taking layout space. */
 	a {
 		position: relative;
 		color: inherit;
@@ -26,7 +25,6 @@
 		content: '';
 	}
 
-	/* Telefono in orizzontale: accanto alla ricerca, in un angolo che non serve ad altro. */
 	@media (height <= 500px) {
 		p {
 			margin-top: 0;

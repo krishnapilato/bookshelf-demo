@@ -1,9 +1,6 @@
-/**
- * La rotella verticale scorre lo scaffale in orizzontale. Gli scatti diventano una corsa sola: ogni scatto sposta il
- * traguardo, e lo scaffale ci arriva rallentando.
- */
+/** Maps the vertical wheel to smooth horizontal scrolling: each notch moves the target, and the scroll eases towards it. */
 const EASE_MS = 95;
-/** Una riga, per i mouse che contano a righe. */
+/** For wheels that report lines rather than pixels. */
 const LINE_PX = 34;
 
 export class WheelGlide {
@@ -14,7 +11,7 @@ export class WheelGlide {
 
 	constructor(private readonly target: () => HTMLElement | undefined) {}
 
-	/** `stopAtEdges`: in fondo la rotella torna alla pagina. */
+	/** With `stopAtEdges`, the wheel falls through to the page at either end. */
 	roll(event: WheelEvent, stopAtEdges: boolean): void {
 		const scroller = this.target();
 		if (!scroller || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
@@ -28,7 +25,6 @@ export class WheelGlide {
 		this.start(from);
 	}
 
-	/** Arriva qui, piano. */
 	glideTo(goal: number): void {
 		const from = this.target()?.scrollLeft ?? 0;
 		if (this.frame || Math.abs(goal - from) < 1) return;

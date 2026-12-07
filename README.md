@@ -1,15 +1,15 @@
 # Bookshelf
 
-[![SvelteKit](https://img.shields.io/badge/SvelteKit-3.4.1-FF3E00?style=flat-square&logo=svelte&logoColor=white)](https://svelte.dev/docs/kit)
-[![Svelte](https://img.shields.io/badge/Svelte-5.59.2-FF3E00?style=flat-square&logo=svelte&logoColor=white)](https://svelte.dev)
+[![SvelteKit](https://img.shields.io/badge/SvelteKit-3.5.0-FF3E00?style=flat-square&logo=svelte&logoColor=white)](https://svelte.dev/docs/kit)
+[![Svelte](https://img.shields.io/badge/Svelte-5.60.2-FF3E00?style=flat-square&logo=svelte&logoColor=white)](https://svelte.dev)
 [![TypeScript](https://img.shields.io/badge/TypeScript-6.0.3_strict-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org)
-[![Vite](https://img.shields.io/badge/Vite-8.4.0-646CFF?style=flat-square&logo=vite&logoColor=white)](https://vite.dev)
+[![Vite](https://img.shields.io/badge/Vite-8.4.1-646CFF?style=flat-square&logo=vite&logoColor=white)](https://vite.dev)
 [![Three.js](https://img.shields.io/badge/Three.js-0.187.0-000000?style=flat-square&logo=threedotjs&logoColor=white)](https://threejs.org)
 [![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A526-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white)](https://nodejs.org)
 <br>
 [![Vitest](https://img.shields.io/badge/Vitest-5.1.2-6E9F18?style=flat-square&logo=vitest&logoColor=white)](https://vitest.dev)
-[![Playwright](https://img.shields.io/badge/Playwright-1.65.1-2EAD33?style=flat-square&logo=playwright&logoColor=white)](https://playwright.dev)
-[![Valibot](https://img.shields.io/badge/Valibot-1.5.0-1E293B?style=flat-square)](https://valibot.dev)
+[![Playwright](https://img.shields.io/badge/Playwright-1.65.2-2EAD33?style=flat-square&logo=playwright&logoColor=white)](https://playwright.dev)
+[![Valibot](https://img.shields.io/badge/Valibot-1.6.0-1E293B?style=flat-square)](https://valibot.dev)
 [![Blender](https://img.shields.io/badge/Blender-5.3-E87D0D?style=flat-square&logo=blender&logoColor=white)](https://www.blender.org)
 [![WCAG](https://img.shields.io/badge/WCAG-2.1_AA-005A9C?style=flat-square)](https://www.w3.org/TR/WCAG21/)
 
@@ -19,17 +19,17 @@ forms, no cookies, no personal data.
 **[Try it](https://krishnapilato.github.io/bookshelf-demo/)** — a demo with 10,000 invented books.
 
 <p align="center">
-  <a href="https://krishnapilato.github.io/bookshelf-demo/"><img src="docs/scaffale.gif" alt="A book leaves the shelf, opens and goes back to its place; then a search pulls some books out and drops others in" width="100%"></a>
+  <a href="https://krishnapilato.github.io/bookshelf-demo/"><img src="docs/shelf.gif" alt="A book leaves the shelf, opens and goes back to its place; then a search pulls some books out and drops others in" width="100%"></a>
 </p>
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/scaffale.png" alt="The oak shelf with 3D book spines, search and filters"></td>
-    <td width="50%"><img src="docs/scheda.png" alt="An open book: title page, a corner curling, the ribbon"></td>
+    <td width="50%"><img src="docs/shelf.png" alt="The oak shelf with 3D book spines, search and filters"></td>
+    <td width="50%"><img src="docs/book.png" alt="An open book: title page, a corner curling, the ribbon"></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/elenco.png" alt="The same books as a list: title, author and year"></td>
-    <td width="50%" align="center"><img src="docs/telefono.png" alt="The shelf and an open book on a phone"></td>
+    <td width="50%"><img src="docs/list.png" alt="The same books as a list: title, author and year"></td>
+    <td width="50%" align="center"><img src="docs/phone.png" alt="The shelf and an open book on a phone"></td>
   </tr>
 </table>
 
@@ -55,7 +55,7 @@ forms, no cookies, no personal data.
 flowchart LR
     browser([Browser])
     subgraph server [SvelteKit · server]
-        load["+page.server.ts · libri/+server.ts"]
+        load["+page.server.ts · books/+server.ts"]
         criteria["catalog/criteria.ts<br/>validates the URL"]
         data["server/catalog.ts<br/>the only data access"]
     end

@@ -1,7 +1,7 @@
 import { defineEnvVars } from '@sveltejs/kit/env';
 import * as v from 'valibot';
 
-/** Vuoto o assente diventa `undefined`: senza Supabase il sito usa il catalogo finto. */
+/** Empty becomes `undefined`; without Supabase the site serves the mock catalog. */
 const optional = <T extends v.GenericSchema<string, string>>(schema: T) =>
 	v.pipe(
 		v.optional(v.string()),
@@ -11,12 +11,12 @@ const optional = <T extends v.GenericSchema<string, string>>(schema: T) =>
 
 export const variables = defineEnvVars({
 	SUPABASE_URL: {
-		description: 'Indirizzo del progetto Supabase (https://<ref>.supabase.co). Assente: catalogo finto.',
+		description: 'Supabase project URL (https://<ref>.supabase.co). Unset: mock catalog.',
 		schema: optional(v.pipe(v.string(), v.url(), v.startsWith('https://')))
 	},
 	SUPABASE_PUBLISHABLE_KEY: {
 		description:
-			'Chiave pubblica di Supabase (sb_publishable_…). Resta sul server: il browser parla solo con il sito.',
+			'Supabase publishable key (sb_publishable_…). Server-only: the browser talks to the site alone.',
 		schema: optional(v.pipe(v.string(), v.startsWith('sb_publishable_')))
 	}
 });

@@ -1,4 +1,4 @@
-/** Cosa c'è stampato sulle prime pagine: solo quello che la biblioteca sa davvero del libro. */
+/** Prints the first pages using only what the library actually knows about the book. */
 import { cardRows } from '#lib/catalog/pages.ts';
 import type { Book } from '#lib/catalog/types.ts';
 import { LIBRARY, TEXT } from '#lib/text.ts';
@@ -11,7 +11,7 @@ const HEIGHT = 1200;
 const INK = '#2b2723';
 const FAINT = '#6f675d';
 
-/** I bordi di un foglio sono appena più scuri: è da lì che la carta invecchia. */
+/** Darkens the edges, where paper ages first. */
 function edges(ctx: CanvasRenderingContext2D): void {
 	const depth = 46;
 	for (const [x0, y0, x1, y1] of [
@@ -58,10 +58,7 @@ function lines(
 	return top + rows.length * size * 1.2;
 }
 
-/**
- * La carta da guardia: un motivo minuto da legatoria, rombi e punti, nella tinta della tela. Copre l'interno della
- * copertina e il primo foglio.
- */
+/** Endpaper: a small bindery pattern in the cloth's colour, for the inside cover and first leaf. */
 export function drawEndpaper(spine: Spine): HTMLCanvasElement {
 	const [canvas, ctx] = sheet();
 	if (!ctx) return canvas;
@@ -94,7 +91,7 @@ export function drawBlank(): HTMLCanvasElement {
 	return sheet()[0];
 }
 
-/** L'occhietto: soltanto il titolo, piccolo, in alto. */
+/** Half title: just the title, small, near the top. */
 export function drawHalfTitle({ title }: Book): HTMLCanvasElement {
 	const [canvas, ctx] = sheet();
 	if (!ctx) return canvas;
@@ -126,7 +123,7 @@ export function drawTitlePage({ title, author, genres, year }: Book): HTMLCanvas
 	return canvas;
 }
 
-/** La scheda della biblioteca, come il cartoncino incollato nei libri in prestito. */
+/** The library card pasted into lending books. */
 export function drawCard(book: Book): HTMLCanvasElement {
 	const [canvas, ctx] = sheet();
 	if (!ctx) return canvas;

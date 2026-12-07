@@ -6,7 +6,7 @@ const LENGTH = 80;
 const still = { x: 0, y: 0, z: 0 };
 const last = (strand: Strand) => strand.points[STRAND_POINTS - 1] ?? still;
 
-/** Da x=0 a x=300 in quattro decimi, poi fermo. */
+/** Moves from x=0 to x=300 over 0.4 s, then stops. */
 function moved(strand: Strand, ms: number) {
 	return strand.step({ x: Math.min(300, (ms / 400) * 300), y: 0, z: 0 }, LENGTH, HEIGHT, 1000 / 60);
 }

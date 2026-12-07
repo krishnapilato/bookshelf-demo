@@ -15,7 +15,7 @@ const PERIODS = [
 export const LETTERS = Array.from({ length: 26 }, (_, i) => String.fromCharCode(65 + i));
 
 export const FILTERS = {
-	/** I generi stanno in genres.ts, per famiglia: qui c'è solo "tutti". */
+	/** The genres themselves live in genres.ts, grouped by family. */
 	genre: { title: TEXT.filters.genre, options: [ALL] },
 	letter: { title: TEXT.filters.letter, options: [ALL, ...LETTERS] },
 	period: { title: TEXT.filters.period, options: [ALL, ...PERIODS.map((period) => period.label)] }
@@ -25,7 +25,6 @@ export type FilterKey = keyof typeof FILTERS;
 export type Filters = Record<FilterKey, string>;
 export const FILTER_KEYS = Object.keys(FILTERS) as FilterKey[];
 
-/** I generi usati nel catalogo, in ordine alfabetico. */
 export function genresInUse(books: readonly Book[]): string[] {
 	return [...new Set(books.flatMap((book) => book.genres))].toSorted((a, b) => a.localeCompare(b, LOCALE));
 }
@@ -34,14 +33,12 @@ export function noFilters(): Filters {
 	return { genre: ALL, letter: ALL, period: ALL };
 }
 
-/** Nel menu la lettera attiva si legge meglio come "Authors in C". */
 export function activeFilterLabels(filters: Filters): string[] {
 	return FILTER_KEYS.filter((key) => filters[key] !== ALL).map((key) =>
 		key === 'letter' ? TEXT.filters.authorsIn(filters.letter) : filters[key]
 	);
 }
 
-/** Le lettere con almeno un libro: le altre nel menu restano visibili ma spente. */
 export function lettersInUse(books: readonly Book[]): Set<string> {
 	return new Set(books.map(authorLetter));
 }

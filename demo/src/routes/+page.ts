@@ -4,7 +4,7 @@ import { searchIn, withBook } from '#lib/catalog/search.ts';
 import { catalog, opening } from '../catalog.ts';
 import type { PageData } from '../../../src/routes/$types';
 
-/** Come src/routes/+page.server.ts, nel browser. */
+/** Client-side equivalent of src/routes/+page.server.ts. */
 export async function load({ url, fetch }: LoadEvent): Promise<PageData> {
 	const criteria = readCriteria(url.searchParams);
 	const linked = readBook(url.searchParams);

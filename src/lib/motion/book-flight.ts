@@ -1,7 +1,4 @@
-/**
- * Apertura e chiusura della scheda. La scheda si apre subito; il libro vola in 3D
- * (src/lib/shelf3d/flight.ts) quando WebGL c'è, altrimenti vola il dorso HTML, piatto.
- */
+/** Opens and closes the book dialog. The book flies in 3D (shelf3d/flight.ts) when available, else as a flat spine. */
 
 import type { Flight3D } from '#lib/shelf3d/held-book.ts';
 
@@ -11,14 +8,13 @@ interface SheetParts {
 }
 
 interface FlightParts {
-	/** Il dorso sullo scaffale: punto di partenza e di ritorno. */
+	/** Shelf spine: where the flight starts and ends. */
 	source: HTMLElement;
-	/** Lo spazio nella scheda dove il libro atterra, girato di 90°. */
+	/** Landing slot in the dialog (rotated 90°). */
 	slot: HTMLElement;
 	flyer: HTMLElement;
-	/** Quanto il dorso nella scheda è più grande di quello sullo scaffale. */
+	/** Dialog spine size relative to the shelf spine. */
 	scale: number;
-	/** Il libro era già piegato verso chi guarda (hover o focus). */
 	tilted: boolean;
 	flight: Flight3D | null;
 }
@@ -35,11 +31,11 @@ function onShelf({ source, slot, scale }: FlightParts, lift = 0): string {
 }
 
 function blur(on: boolean): Keyframe {
-	// Il blur resta costante nel CSS: animarne il raggio ricomputa lo sfondo a ogni frame.
+	// Animate opacity over a fixed CSS blur: animating the radius re-rasterizes every frame.
 	return { opacity: on ? 1 : 0 };
 }
 
-/** Lo sfondo si sfoca subito. L'ombra resta nascosta: `reveal()`, al decollo, la fa nascere all'atterraggio. */
+/** Blurs the backdrop now; `reveal()` (called on take-off) schedules the shadow for the landing. */
 export function openSheet({ backdrop, shadow }: SheetParts): { reveal: () => void } {
 	backdrop.animate([blur(false), blur(true)], { duration: 900, easing: 'cubic-bezier(.25,.1,.25,1)' });
 	const landing = [
@@ -76,14 +72,13 @@ export async function flyIn(parts: FlightParts): Promise<void> {
 	).finished;
 }
 
-/** Il libro torna al suo posto mentre un altro esce: la scheda resta. */
+/** Returns this book while another one comes out; the dialog stays open. */
 export async function giveWay(flight: Flight3D, source: HTMLElement, slot: HTMLElement): Promise<void> {
-	source.dispatchEvent(new Event('dorso:make-room', { bubbles: true }));
+	source.dispatchEvent(new Event('shelf:make-room', { bubbles: true }));
 	await flight.flyBack(source.getBoundingClientRect(), slot);
 	flight.dispose();
 }
 
-/** L'ombra se ne va con il libro di prima e torna con quello nuovo. */
 export function passShadow(shadow: HTMLElement): void {
 	shadow.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, easing: 'ease-in' });
 	shadow.animate(
@@ -97,9 +92,8 @@ export function passShadow(shadow: HTMLElement): void {
 
 export async function flyBack(parts: FlightParts & SheetParts): Promise<void> {
 	const { source, slot, flyer, backdrop, shadow, flight } = parts;
-	// Prima si chiude del tutto, poi torna: un libro non si rimette a posto aperto, e fino ad allora la scheda resta.
-	// I vicini che si erano appoggiati si raddrizzano già adesso: quando lui torna, il suo posto è lì, vuoto.
-	source.dispatchEvent(new Event('dorso:make-room', { bubbles: true }));
+	// Let leaning neighbours straighten now, so the slot is clear when the (fully shut) book returns.
+	source.dispatchEvent(new Event('shelf:make-room', { bubbles: true }));
 	if (flight) await flight.shutFully();
 	shadow.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, fill: 'forwards', easing: 'ease-in' });
 	backdrop.animate([blur(true), blur(false)], {

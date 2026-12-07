@@ -4,7 +4,7 @@ import { lean, leanGoal, Sway, tipped } from './shelf-physics.ts';
 
 const pose: BookPose = { x: 100, y: 200, z: 0, thickness: 40, height: 390, tilt: 0, roll: 0, yaw: 0 };
 
-/** Dove sta un angolo del libro, in pixel: `across` e `up` da -1 a 1. */
+/** Pixel position of a book corner; `across` and `up` in -1..1. */
 function corner({ x, y, thickness, height, roll }: BookPose, across: number, up: number): [number, number] {
 	const [dx, dy] = [(across * thickness) / 2, (up * height) / 2];
 	return [x + dx * Math.cos(roll) - dy * Math.sin(roll), y - (dx * Math.sin(roll) + dy * Math.cos(roll))];

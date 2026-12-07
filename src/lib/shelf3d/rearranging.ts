@@ -1,6 +1,6 @@
 /**
- * Chi si muove quando i libri cambiano: confronta ciò che si vedeva con ciò che si deve vedere, e dà a ogni libro la sua
- * mossa (shuffle.ts). Una ricerca durante un'altra riprende ogni libro da dov'è, anche a mezz'aria.
+ * Diffs what was drawn against the new row and assigns each book a move (shuffle.ts). A search during another one picks
+ * every book up from where it is, even mid-air.
  */
 import type { BookPose, Placement } from './engine.ts';
 import { drop, fall, glide, moved, rise, type Move } from './shuffle.ts';
@@ -11,11 +11,9 @@ interface Leaving {
 	pose: BookPose;
 }
 
-/** Quanto deve essere sollevato, in pixel, per dirlo a mezz'aria. */
 const IN_AIR_PX = 60;
-/** Chi resta ma prima non si vedeva entra da oltre il bordo. */
+/** Books that stay but were not drawn enter from beyond the edge. */
 const BEYOND_PX = 120;
-/** Quanto ruota chi se ne va, di qua o di là. */
 const SPIN = 0.13;
 
 const idOf = ({ item }: Placement): string => item.book.id;
@@ -23,15 +21,14 @@ const idOf = ({ item }: Placement): string => item.book.id;
 export class Rearranging {
 	private readonly moving = new Map<string, Move>();
 	private readonly going = new Map<string, Leaving>();
-	/** Com'era ogni libro nell'ultimo disegno. */
 	private drawn = new Map<string, Placement>();
 	private ids: ReadonlySet<string> = new Set();
-	/** Quali libri c'erano prima del cambio che deve ancora cominciare. */
+	/** Ids before a change that has not started yet. */
 	private before: ReadonlySet<string> | null = null;
-	/** Chi ha toccato il ripiano in questo istante. */
+	/** Books that hit the plank this step. */
 	hits: { placement: Placement; hit: number }[] = [];
 
-	/** I libri cambiano: al prossimo passo, quando si sa dove stanno, partono. Senza `animated` ci sono e basta. */
+	/** Moves are planned on the next step, once positions are known. */
 	change(ids: ReadonlySet<string>, animated: boolean): void {
 		if (animated) this.before ??= this.ids;
 		this.ids = ids;
@@ -41,17 +38,15 @@ export class Rearranging {
 		return this.moving.has(id);
 	}
 
-	/** Quelli che se ne stanno andando, da disegnare insieme agli altri. */
 	get leaving(): Placement[] {
 		return [...this.going.values()].map(({ placement, pose }) => ({ ...placement, pose }));
 	}
 
-	/** La posa di adesso di un libro dello scaffale. */
 	pose(placement: Placement): BookPose {
 		return this.drawn.get(idOf(placement))?.pose ?? placement.pose;
 	}
 
-	/** `row`: i libri al loro posto di riposo, nell'ordine. Vero finché qualcuno si muove. */
+	/** `row` holds resting poses in order. Returns true while anything moves. */
 	step(now: number, row: readonly Placement[], width: number): boolean {
 		if (this.before) this.plan(now, row, width, this.before);
 		this.before = null;
@@ -96,7 +91,6 @@ export class Rearranging {
 		}
 	}
 
-	/** Chi non serve più se ne va; vero se c'era qualcuno. */
 	private takeAway(now: number): boolean {
 		const gone = [...this.drawn].filter(([id]) => !this.ids.has(id));
 		for (const [index, [id, placement]] of gone.entries()) {

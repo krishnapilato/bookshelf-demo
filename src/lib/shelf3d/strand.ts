@@ -1,7 +1,4 @@
-/**
- * Il segnalibro di raso che pende dal libro in mano: una catenella di punti appesa a un filo, che resta indietro quando
- * il libro si muove e poi dondola. Solo conti, provati in strand.test.ts; y sale, in pixel.
- */
+/** Verlet chain for the hanging bookmark ribbon. Pixels, y up. */
 export interface Point3 {
 	x: number;
 	y: number;
@@ -9,12 +6,12 @@ export interface Point3 {
 }
 
 export const STRAND_POINTS = 8;
-/** Gravità in altezze di libro al secondo quadrato: un nastro è leggero, l'aria lo rallenta. */
+/** Gravity in book heights/s². */
 const GRAVITY = 24;
 const AIR = 2.6;
 const STEP = 1 / 120;
 const ROUNDS = 8;
-/** Sotto questa velocità, in altezze al secondo, è fermo. */
+/** At rest below this speed, in book heights/s. */
 const STILL = 0.004;
 
 export class Strand {
@@ -23,12 +20,12 @@ export class Strand {
 	private ready = false;
 	private left = 0;
 
-	/** Dritto, appeso qui: il libro è appena arrivato in mano a qualcuno. */
+	/** Rehangs straight on the next step. */
 	reset(): void {
 		this.ready = false;
 	}
 
-	/** `length` e `height` in pixel. Vero finché dondola. */
+	/** `length` and `height` in px. Returns true while still swinging. */
 	step(anchor: Point3, length: number, height: number, ms: number): boolean {
 		if (!this.ready) this.hang(anchor, length);
 		this.left = Math.min(0.1, this.left + Math.max(0, ms) / 1000);
@@ -65,7 +62,7 @@ export class Strand {
 		for (let round = 0; round < ROUNDS; round++) this.tighten(link);
 	}
 
-	/** Ogni tratto torna lungo quanto deve: il raso non si allunga. */
+	/** Distance constraint: satin does not stretch. */
 	private tighten(link: number): void {
 		for (let i = 1; i < STRAND_POINTS; i++) {
 			const [a, b] = [this.points[i - 1], this.points[i]];

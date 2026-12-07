@@ -1,38 +1,32 @@
-/**
- * Come si muovono i libri in piedi: si appoggiano nel vuoto lasciato da un vicino, e ondeggiano quando lo scaffale
- * scorre. Solo conti, provati in shelf-physics.test.ts. Un angolo positivo pende a sinistra.
- */
+/** Standing-book physics: leaning into a neighbour's gap and swaying while scrolling. Positive angles lean left. */
 import type { BookPose } from './engine.ts';
 
-/** Una molla smorzata che insegue un angolo. */
+/** Damped spring chasing an angle. */
 export interface Wobble {
 	angle: number;
 	speed: number;
 }
 
-/** Quanto del vuoto si prende chi si appoggia, e quanto lo seguono quelli dietro. */
+/** Share of the gap the nearest book takes, and how much the ones behind follow. */
 const LEAN_SHARE = 0.5;
 const FOLLOWERS = [1, 0.4, 0.15];
-/** Appoggiandosi rimbalza un poco; rimettendosi dritto no, perché il libro sta arrivando. */
+/** Leaning overshoots a little; uprighting does not, since the book is coming back. */
 const LEAN_PULL = 62;
 const LEAN_DAMPING = 0.36;
 const UPRIGHT_PULL = 24;
 const UPRIGHT_DAMPING = 1;
 
-/**
- * Lo scorrimento: quanto pendono i libri lo decide la velocità. Piano si vede appena, di corsa si sentono tirati
- * indietro, e fermandosi vanno oltre. Pixel al secondo a cui pendono quasi tutto, e quanto.
- */
+/** Scroll sway: books trail when the shelf starts and overshoot when it stops. Speed (px/s) for near-full sway, and its max. */
 const SWAY_PACE = 3400;
 const MAX_SWAY = 0.17;
 const SWAY_PULL = 70;
 const SWAY_DAMPING = 0.26;
-/** La velocità dello scorrimento è a scatti: si guarda la sua media. */
+/** Smoothing for the jerky scroll speed. */
 const SMOOTHING = 14;
 
 const STILL = 0.0006;
 
-/** Un passo della molla; vero finché si muove. */
+/** True while moving. */
 function settle(wobble: Wobble, goal: number, pull: number, damping: number, seconds: number): boolean {
 	const steps = Math.max(1, Math.ceil(seconds / (1 / 120)));
 	const dt = seconds / steps;
@@ -48,28 +42,27 @@ function settle(wobble: Wobble, goal: number, pull: number, damping: number, sec
 }
 
 /**
- * L'angolo verso cui si appoggia un libro a `places` posti dal vuoto: quelli a sinistra (negativi) cadono verso destra.
- * Si appoggia una parte sola, quella da cui il libro è uscito tirandoli: gli altri restano dritti.
+ * Lean target for a book `places` slots from the gap (negative: left of it, leaning right). Only one side leans, the one
+ * the removed book dragged; the others stay upright.
  */
 export function leanGoal(places: number, gap: number, height: number): number {
 	const share = places < 0 ? FOLLOWERS[-places - 1] : undefined;
 	return share === undefined ? 0 : -(LEAN_SHARE * gap * share) / height;
 }
 
-/** Un passo dell'appoggio: `uprighting` se si rimette dritto perché il vicino torna. */
+/** `uprighting`: straightening because the neighbour is returning. */
 export function lean(wobble: Wobble, goal: number, uprighting: boolean, seconds: number): boolean {
 	return uprighting
 		? settle(wobble, goal, UPRIGHT_PULL, UPRIGHT_DAMPING, seconds)
 		: settle(wobble, goal, LEAN_PULL, LEAN_DAMPING, seconds);
 }
 
-/** Lo scaffale che scorre: i libri restano indietro quando parte, vanno avanti quando si ferma. */
 export class Sway {
 	private readonly wobble: Wobble = { angle: 0, speed: 0 };
 	private last: number | null = null;
 	private pace = 0;
 
-	/** Pixel al secondo, smorzati. */
+	/** Smoothed px/s. */
 	get speed(): number {
 		return this.pace;
 	}
@@ -78,7 +71,7 @@ export class Sway {
 		return this.wobble.angle;
 	}
 
-	/** `position` è lo scorrimento in pixel. Vero finché i libri ondeggiano. */
+	/** `position`: scroll offset in px. True while swaying. */
 	step(position: number, seconds: number): boolean {
 		const pace = this.last === null || seconds <= 0 ? 0 : (position - this.last) / seconds;
 		this.last = position;
@@ -91,7 +84,7 @@ export class Sway {
 	}
 }
 
-/** Il libro pende sul suo spigolo in basso, dalla parte verso cui cade: il piede resta sul ripiano. */
+/** Pivots on the bottom edge it leans towards, keeping the foot on the plank. */
 export function tipped(pose: BookPose, angle: number): BookPose {
 	if (angle === 0) return pose;
 	const side = angle < 0 ? 1 : -1;

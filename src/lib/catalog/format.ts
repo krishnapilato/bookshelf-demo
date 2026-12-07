@@ -1,6 +1,6 @@
 import type { Book } from './types.ts';
 
-/** Minuscolo e senza accenti, per confrontare i testi nella ricerca. */
+/** Lowercase, without diacritics. */
 export function normalize(text: string): string {
 	return text
 		.toLowerCase()
@@ -8,7 +8,7 @@ export function normalize(text: string): string {
 		.replace(/\p{Diacritic}/gu, '');
 }
 
-/** Come sugli scaffali veri: l'iniziale del cognome, cioè dell'ultima parola dell'autore. */
+/** Shelved by surname initial, taken as the last word of the author. */
 export function authorLetter(book: Book): string {
 	const surname = book.author.trim().split(/\s+/).at(-1) ?? '';
 	return normalize(surname).charAt(0).toUpperCase();

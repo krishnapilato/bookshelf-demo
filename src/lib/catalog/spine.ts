@@ -1,7 +1,7 @@
 import { spineAuthor, type SpineAuthor } from './spine-author.ts';
 import type { Book } from './types.ts';
 
-/** Aspetto di un dorso. Le misure sono in `em` della font-size dello scaffale. */
+/** Sizes are in em of the shelf font size. */
 export interface Spine {
 	width: number;
 	height: number;
@@ -17,10 +17,7 @@ export interface Spine {
 	author: SpineAuthor;
 }
 
-/**
- * Dieci tele da legatoria, come sugli scaffali veri: [tela, titolo, filetto, segnalibro]. Titoli in avorio
- * sulle tele scure e in inchiostro su quelle chiare; filetti oro, o blu notte e mattone sulle tele chiare.
- */
+/** Bookcloth palettes: [cloth, title, rule, ribbon]. */
 const PALETTES = [
 	['--spine-navy', '--spine-light-ink', '--spine-gold', '--spine-brick'],
 	['--spine-bottle', '--spine-light-ink', '--spine-gold', '--spine-gold'],
@@ -34,7 +31,6 @@ const PALETTES = [
 	['--spine-ivory', '--spine-ink', '--spine-brick', '--spine-navy']
 ] as const;
 
-/** Altezza di ogni dorso, in em: la misura dello scaffale. */
 export const SPINE_HEIGHT = 30;
 const MIN_TITLE_SIZE = 0.9;
 const MAX_TITLE_SIZE = 1.55;
@@ -44,7 +40,7 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
 const cssVar = (name: string) => `var(${name})`;
 
-/** FNV-1a: trasforma l'id del libro in un seme stabile. */
+/** FNV-1a. */
 function hash(text: string): number {
 	let h = 0x811c9dc5;
 	for (const char of text) {
@@ -53,7 +49,7 @@ function hash(text: string): number {
 	return h >>> 0;
 }
 
-/** mulberry32: generatore pseudo-casuale piccolo e deterministico. */
+/** mulberry32. */
 function seededRandom(seed: number): () => number {
 	let state = seed;
 	return () => {
@@ -64,7 +60,7 @@ function seededRandom(seed: number): () => number {
 	};
 }
 
-/** L'aspetto dipende solo dal libro: aggiungere o togliere altri libri non lo cambia. */
+/** Deterministic per book id, independent of the rest of the shelf. */
 export function spineFor({ id, title, author }: Pick<Book, 'id' | 'title' | 'author'>): Spine {
 	const random = seededRandom(hash(id));
 	const [background, foreground, accent, ribbon] =

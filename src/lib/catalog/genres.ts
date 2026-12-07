@@ -1,6 +1,5 @@
 import { TEXT } from '#lib/text.ts';
 
-/** Tutti i generi della biblioteca, per famiglia. */
 const GENRE_FAMILIES = [
 	{
 		name: 'Novels and stories',
@@ -34,7 +33,7 @@ export interface GenreFamily {
 	genres: string[];
 }
 
-/** Le famiglie intere; un genere del catalogo che non è in nessuna finisce in fondo, così si può sempre scegliere. */
+/** Genres outside every family are appended as "Others", so they can still be picked. */
 export function genreFamilies(inUse: readonly string[]): GenreFamily[] {
 	const known = new Set<string>(GENRE_FAMILIES.flatMap(({ genres }) => [...genres]));
 	const others = inUse.filter((genre) => !known.has(genre));

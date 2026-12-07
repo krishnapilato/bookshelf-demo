@@ -1,7 +1,4 @@
-/**
- * Il libro estratto, in 3D: vola dallo scaffale alla scheda e ritorno, in mano si gira e si apre. Stesso modello,
- * stesse luci, ombra compresa. La superficie copre tutta la finestra dentro la <dialog>.
- */
+/** The picked book in 3D: flies from the shelf into the dialog and back, and can be turned and opened in hand. */
 import * as THREE from 'three';
 import { FIRST_SPREAD, LEAVES } from '#lib/catalog/pages.ts';
 import type { ShelfItem } from '#lib/catalog/shelf.ts';
@@ -17,29 +14,27 @@ import { createReading, type Held } from './reading.ts';
 import { Shake } from './shake.ts';
 import { createSpin, shortest } from './spin.ts';
 
-/** I tempi, per un libro medio: si sporge, poi arriva in mano già di tre quarti. E al ritorno. */
+/** Timings for an average book. */
 const LEAN_MS = 330;
 const SWEEP_MS = 1000;
 const RETURN_MS = 620;
-/** Se qualcosa impedisse al libro di chiudersi, dopo questo tempo torna comunque al suo posto. */
+/** Safety net: return to the shelf even if the cover never reports shut. */
 const SHUT_AT_MOST_MS = 5000;
-/** In quanto il libro si mette di fronte quando si apre, e torna di tre quarti quando si chiude (costante di tempo). */
+/** Time constant for turning frontal on open and back to three-quarters on shut. */
 const FACING_MS = 260;
-/** La copertina è chiusa: l'ultimo soffio si posa già in volo. */
+/** Cover angle considered shut. */
 const SHUT_ANGLE = 0.014;
-/** Fin dove si avvicina, e in quanto ci arriva. */
 const MAX_ZOOM = 2.4;
 const ZOOM_MS = 110;
 const FACING_UNTIL = 0.7;
-/** Quanto resta sollevata la copertina, quando fa capire che si apre. */
 const HINT_MS = 620;
-/** Quanto è larga una pagina, rispetto all'altezza del libro. */
+/** Page width relative to book height. */
 const PAGE_WIDTH = 0.64;
-/** Quanto oltre le pagine si possono ancora prendere: la prospettiva le avvicina. */
+/** Grab margin around the pages, since perspective enlarges them. */
 const AROUND = 1.2;
-/** La copertina si afferra dal bordo: più in qua, si gira il libro. */
+/** Grabbing past this point takes the cover; nearer the spine it turns the book. */
 const COVER_EDGE = -0.42;
-/** Da quanto in su uno strattone si sente, e ogni quanto al massimo frusciano le pagine. */
+/** Audible thresholds for cover claps and page flutter, and the flutter rate limit. */
 const CLAP_HEARD = 0.9;
 const FLUTTER_HEARD = 0.35;
 const FLUTTER_EVERY_MS = 95;
@@ -54,7 +49,9 @@ class HeldBook implements Flight3D {
 	private readonly heavy: number;
 	private readonly proportion: number;
 	private pose: Pose | null = null;
-	/** 0 di tre quarti, 1 di fronte e aperto. */
+	private readonly raycaster = new THREE.Raycaster();
+	private readonly pointer = new THREE.Vector2();
+	/** 0 three-quarter view, 1 frontal and open. */
 	private facing = 0;
 	private coasting = false;
 	private near = 1;
@@ -65,9 +62,8 @@ class HeldBook implements Flight3D {
 	private lastFrame = 0;
 	private lastFlutter = 0;
 	private finishPlay: (() => void) | undefined;
-	/** Chiamata quando la copertina, chiudendosi, tocca le pagine. */
 	private onshut: (() => void) | undefined;
-	/** Il posto del libro nella scheda; null finché non ci è arrivato, e di nuovo quando riparte. */
+	/** The dialog slot; null while flying. */
 	private place: HTMLElement | null = null;
 	private stopFollowing: (() => void) | undefined;
 	private disposed = false;
@@ -85,7 +81,6 @@ class HeldBook implements Flight3D {
 		this.spin = createSpin(this.thickness * KG_PER_METRE);
 	}
 
-	/** Si sente dove il libro si vede, e secondo quanto pesa. */
 	private tell(what: BookEvent, force = 1): void {
 		const x = this.pose ? (this.pose.x / window.innerWidth) * 2 - 1 : 0;
 		this.onevent(what, { x, heavy: this.heavy, force });
@@ -138,7 +133,6 @@ class HeldBook implements Flight3D {
 		});
 	}
 
-	/** Il nastro segue il libro, e dondola ancora quando lui si ferma. */
 	private swing(ms: number): boolean {
 		return this.pose ? this.book.swing(ms, this.pose) : false;
 	}
@@ -158,7 +152,7 @@ class HeldBook implements Flight3D {
 		});
 	}
 
-	/** In mano si ridisegna solo finché qualcosa si muove: il giro, la copertina, le pagine. */
+	/** Runs the in-hand loop only while something is moving. */
 	private animate(): void {
 		if (this.moving || !this.place) return;
 		this.moving = true;
@@ -173,7 +167,7 @@ class HeldBook implements Flight3D {
 			this.hearShake(push, now);
 			this.noticeShut();
 			if (this.reading.riffled > 0) this.tell('riffle');
-			// Torna di tre quarti solo a copertina quasi chiusa: prima, aperta, uscirebbe dallo schermo.
+			// Turn back to three-quarters only once nearly shut, or the open cover would leave the screen.
 			const goal = this.reading.open || this.reading.cover.angle > FACING_UNTIL ? 1 : 0;
 			this.facing += (goal - this.facing) * (1 - Math.exp(-ms / FACING_MS));
 			const turning = Math.abs(goal - this.facing) > 0.0005;
@@ -189,7 +183,6 @@ class HeldBook implements Flight3D {
 		});
 	}
 
-	/** Scosso: la copertina batte, e le pagine frusciano, tanto quanto è lo strattone. */
 	private hearShake(push: number, now: number): void {
 		const { clapped } = this.reading;
 		if (clapped > CLAP_HEARD) this.tell('shut', Math.min(0.8, clapped / 9));
@@ -199,18 +192,17 @@ class HeldBook implements Flight3D {
 		}
 	}
 
-	/** La copertina ha toccato le pagine. */
 	private noticeShut(): void {
 		const shut = !this.reading.open && this.reading.cover.angle < SHUT_ANGLE;
 		if (shut && !this.wasShut) this.tell('shut');
-		// Il cenno della copertina non è un'apertura.
+		// The hover nudge of the cover is not an opening.
 		this.wasShut = this.wasShut ? this.reading.cover.angle < 0.4 : shut;
 		if (!shut) return;
 		this.onshut?.();
 		this.onshut = undefined;
 	}
 
-	/** Atterrato, il libro segue il suo posto: se la finestra cambia, cambia anche lui. */
+	/** Tracks the slot so the book follows layout and viewport changes. */
 	private follow(landing: HTMLElement): void {
 		this.place = landing;
 		this.stopFollowing = followPlace(landing, () => {
@@ -221,7 +213,7 @@ class HeldBook implements Flight3D {
 	async flyIn(shelf: DOMRect, landing: HTMLElement, tilted: boolean): Promise<void> {
 		const run = ++this.generation;
 		const start = standing(shelf, tilted ? 1 : 0);
-		// Il primo fotogramma coincide col libro sullo scaffale: se tarda, non si vede nessun salto.
+		// The first frame matches the shelf book, so any delay shows no jump.
 		this.render(start);
 		const out = lifted({ ...start, tilt: 1 });
 		const end = inHand(landing.getBoundingClientRect(), this.proportion, this.spin.turn);
@@ -234,7 +226,6 @@ class HeldBook implements Flight3D {
 		if (this.disposed || run !== this.generation) return;
 		this.tell('land');
 		this.follow(landing);
-		// Le pagine si stampano adesso, una per momento libero: quando lo si apre sono pronte.
 		void this.book.dressPages();
 		this.animate();
 	}
@@ -246,7 +237,6 @@ class HeldBook implements Flight3D {
 		const from = { ...now, yaw: shortest(now.yaw) };
 		const out = lifted({ ...end, tilt: 1 });
 		const back = gesture(this.thickness, RETURN_MS, easeInOutCubic, metres(from, out));
-		// Infilandosi tra i vicini, la tela striscia sulla tela.
 		setTimeout(() => {
 			if (!this.disposed) this.tell('slide');
 		}, back.duration);
@@ -320,7 +310,6 @@ class HeldBook implements Flight3D {
 		this.changed();
 	}
 
-	/** Cosa c'è in questo punto: la copertina, una pagina, il libro, o niente. */
 	private partAt(x: number, y: number): Held | 'book' {
 		const { pose } = this;
 		if (!this.place || !pose) return null;
@@ -329,7 +318,7 @@ class HeldBook implements Flight3D {
 			if (!hit) return null;
 			return hit.edge ? 'cover' : 'book';
 		}
-		// Attorno al libro aperto non c'è niente da prendere: un tocco lì chiude la scheda.
+		// Nothing to grab around the open book; a tap there closes the dialog.
 		const beside = Math.abs(x - seamX(pose)) > PAGE_WIDTH * pose.height * AROUND;
 		if (beside || Math.abs(y - pose.y) > (pose.height / 2) * AROUND) return null;
 		const { turned } = this.reading;
@@ -349,7 +338,7 @@ class HeldBook implements Flight3D {
 
 	hover(x: number, y: number): boolean {
 		const part = this.partAt(x, y);
-		// Chiuso, tutto il libro si apre con un tocco: si solleva comunque la copertina.
+		// A tap anywhere on the closed book opens it, so hint with the cover.
 		const nudge = part === 'book' ? 'cover' : part;
 		if (nudge !== this.reading.nudge) {
 			this.reading.nudge = this.reading.open && nudge === 'cover' ? null : nudge;
@@ -373,14 +362,12 @@ class HeldBook implements Flight3D {
 		}, HINT_MS);
 	}
 
-	/** Il dito è sul libro? E sul bordo della copertina, da dove si apre? */
 	private hit(x: number, y: number): { edge: boolean } | null {
 		const { canvas } = this.stage;
 		if (!canvas) return null;
-		const point = new THREE.Vector2((x / canvas.clientWidth) * 2 - 1, 1 - (y / canvas.clientHeight) * 2);
-		const ray = new THREE.Raycaster();
-		ray.setFromCamera(point, this.book.camera);
-		const touched = this.book.pages.touched(ray.ray);
+		this.pointer.set((x / canvas.clientWidth) * 2 - 1, 1 - (y / canvas.clientHeight) * 2);
+		this.raycaster.setFromCamera(this.pointer, this.book.camera);
+		const touched = this.book.pages.touched(this.raycaster.ray);
 		return touched === undefined ? null : { edge: touched !== null && touched < COVER_EDGE };
 	}
 
@@ -416,7 +403,7 @@ class HeldBook implements Flight3D {
 	}
 }
 
-/** `onpage` avvisa quando il libro si apre, si chiude o cambia pagina; `onevent` quando qualcosa tocca qualcosa. */
+/** `onpage` fires on open, shut and page turns; `onevent` on audible contacts. */
 export async function createFlight(
 	canvas: HTMLCanvasElement,
 	models: BookModels,

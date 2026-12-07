@@ -1,7 +1,4 @@
-/**
- * Tutto ciò che il sito dice, a vista e a voce, e i nomi che usa negli indirizzi. Questa è la versione inglese: per
- * un'altra lingua si cambia questo file, i generi (catalog/genres.ts) e il catalogo.
- */
+/** All user-facing copy and URL parameter names. Localizing means changing this file, catalog/genres.ts and the catalog. */
 import type { Book } from '#lib/catalog/types.ts';
 
 export const LOCALE = 'en-GB';
@@ -10,7 +7,6 @@ const count = new Intl.NumberFormat(LOCALE);
 
 export const LIBRARY = 'Larkmere Public Library';
 
-/** I nomi dei parametri negli indirizzi. */
 export const ADDRESS = {
 	genre: 'genre',
 	letter: 'letter',
@@ -31,7 +27,7 @@ export const TEXT = {
 	showList: 'Show as a list',
 	search: {
 		label: 'Search by title or author',
-		/** Dice anche cosa si ha davanti; dove non ci sta, resta l'etichetta. */
+		/** Placeholder; falls back to `label` where it does not fit. */
 		invitation: 'Search your realistic 3D bookshelf by title or author'
 	},
 	results: {
@@ -65,12 +61,10 @@ export const TEXT = {
 		before: 'Previous page',
 		after: 'Next page',
 		close: 'Put the book back',
-		/** Più autori di quanti il dorso ne può dire. */
 		others: ' et al.'
 	},
 	card: { title: 'Title', author: 'Author', genre: 'Genre', year: 'Year', since: 'In the library since' },
 	print: { exLibris: 'Ex libris' },
-	/** Le aperture del libro, per chi le ascolta. */
 	spreads: ({ title, author }: Book, card: string): string[] => [
 		'Endpaper.',
 		`Half title: ${title}.`,

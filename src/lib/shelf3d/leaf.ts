@@ -1,16 +1,15 @@
-/** Un foglio di carta: due facce stampate, una forma che si curva, e l'ombra dei fogli vicini. */
+/** A paper leaf: two printed faces sharing a bendable shape, shaded by its neighbours. */
 import * as THREE from 'three';
 import { curled, sheetShape, wedgeLight, type Hinge } from './reading.ts';
 
 const STEPS = 22;
 const ROWS = 12;
 const JOINT_STEPS = 10;
-/** Quanto disegno prende il nastro, che è stretto. */
+/** Share of the texture the narrow joint strip uses. */
 const JOINT_SHARE = 0.12;
-/** La carta riflette luce da ogni parte: anche dove è in ombra resta calda, mai grigia come il vetro. */
+/** Fake subsurface glow so shaded paper stays warm rather than grey. */
 const GLOW = 0.2;
 
-/** Le misure di un foglio, e quanto è aperta la copertina sopra di lui. */
 export interface Sheet {
 	length: number;
 	bottom: number;
@@ -23,7 +22,7 @@ export interface Face {
 	color: THREE.Color;
 }
 
-/** Le due facce hanno la stessa forma ma luci diverse: solo i colori dei vertici sono di ognuna. */
+/** Faces share position/normal/uv; only vertex colours (lighting) differ. */
 function faceGeometry(shape: THREE.BufferGeometry): THREE.BufferGeometry {
 	const geometry = new THREE.BufferGeometry();
 	geometry.setIndex(shape.index);
@@ -46,7 +45,6 @@ function paper({ map, color }: Face, side: THREE.Side): THREE.MeshStandardMateri
 	});
 }
 
-/** Dà a un foglio il colore della sua carta. */
 function dye({ material }: THREE.Mesh, color: THREE.Color): void {
 	const sheet = material as THREE.MeshStandardMaterial;
 	sheet.color.copy(color);
@@ -55,20 +53,20 @@ function dye({ material }: THREE.Mesh, color: THREE.Color): void {
 
 const WARMTH = new THREE.Color(1, 0.96, 0.88);
 
-/** Quanta luce arriva, colonna per colonna, tra due fogli aperti di così. */
+/** Bakes the light reaching each column between two leaves `gap` apart. */
 function light(geometry: THREE.BufferGeometry, gap: number): void {
 	const color = geometry.getAttribute('color');
 	for (let column = 0; column <= STEPS; column++) {
 		const value = wedgeLight(gap, column / STEPS);
 		for (let row = 0; row <= ROWS; row++) {
-			// L'ombra sulla carta è bruna: il blu si spegne prima del rosso.
+			// Paper shadows are brownish: blue falls off before red.
 			color.setXYZ(row * (STEPS + 1) + column, value, value ** 1.08, value ** 1.22);
 		}
 	}
 	color.needsUpdate = true;
 }
 
-/** La piega della carta da guardia: un nastro che unisce l'interno della copertina al primo foglio, e copre il vuoto. */
+/** Endpaper hinge strip joining the inside of the cover to the first leaf. */
 export class Joint {
 	readonly mesh: THREE.Mesh;
 	private readonly geometry = new THREE.PlaneGeometry(1, 1, JOINT_STEPS, 1);
@@ -79,12 +77,11 @@ export class Joint {
 		this.mesh = new THREE.Mesh(this.geometry, material);
 		this.mesh.receiveShadow = true;
 		this.mesh.frustumCulled = false;
-		// Il nastro è stretto: del disegno prende una striscia, non tutto il foglio schiacciato.
 		const uv = this.geometry.getAttribute('uv');
 		for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * JOINT_SHARE);
 	}
 
-	/** Dall'interno della copertina alla cucitura, con la carta che cede un poco verso il dorso. */
+	/** Spans cover to seam, sagging a little towards the spine. */
 	span(cover: THREE.Vector3, seam: THREE.Vector3, bottom: number, top: number): void {
 		const position = this.geometry.getAttribute('position');
 		const sag = 0.02 * Math.hypot(cover.x - seam.x, cover.z - seam.z);
@@ -107,7 +104,7 @@ export class Joint {
 export class Leaf {
 	readonly meshes: readonly [THREE.Mesh, THREE.Mesh];
 	private readonly shape = new THREE.PlaneGeometry(1, 1, STEPS, ROWS);
-	/** La forma che ha adesso: se non cambia, non si rifà. */
+	/** Cache key: skip rebuilding an unchanged shape. */
 	private state = '';
 
 	constructor(recto: Face, verso: Face) {
@@ -122,7 +119,7 @@ export class Leaf {
 		this.meshes[0].castShadow = true;
 	}
 
-	/** `above` e `below`: quanto sono aperti, rispetto a questo, il foglio prima e quello dopo. */
+	/** `above`/`below`: opening relative to the previous and next leaf. */
 	bend(
 		hinge: Hinge,
 		{ length, bottom, top, cover }: Sheet,

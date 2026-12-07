@@ -1,13 +1,10 @@
-/**
- * Ciò che si sente: i suoni di sound.ts messi nello spazio, dove il libro si trova, e un colpo leggero sotto il dito
- * dove il telefono vibra.
- */
+/** Spatialized sounds for book events, plus haptics where the device supports vibration. */
 import type { BookEvent, Felt } from '#lib/shelf3d/held-book.ts';
 import type { SoundMade, SoundOrder } from './sound-worker.ts';
 
-/** Vibrazione in millisecondi: solo dove qualcosa tocca qualcos'altro. */
+/** Vibration in ms, only for contact events. */
 const BUZZ: Partial<Record<BookEvent, number>> = { land: 8, shut: 13, page: 5, home: 16 };
-/** Quanto forte, tra loro: in una stanza vera un libro che si posa copre una pagina. */
+/** Relative loudness per event. */
 const LOUD: Record<BookEvent, number> = {
 	lift: 0.3,
 	land: 0.16,
@@ -20,15 +17,14 @@ const LOUD: Record<BookEvent, number> = {
 	thud: 0.5
 };
 const ALL: readonly BookEvent[] = ['lift', 'slide', 'home', 'thud', 'land', 'open', 'shut', 'riffle', 'page'];
-/** Ogni suono in tre versioni: nessuna pagina suona come quella prima. */
+/** Variants per sound so repeats never sound identical. */
 const VARIANTS = 3;
 const WEIGHTS = [0, 1] as const;
 const RATE = 48_000;
-/** Quanta stanza si sente attorno al suono. */
+/** Reverb mix. */
 const WET = 0.2;
-/** Più colpi di così nello stesso istante sono un solo rumore. */
 const MAX_THUDS_PER_100MS = 4;
-/** Il fruscio dello scorrimento: pixel al secondo a cui si sente tutto, e quanto forte. */
+/** Scroll rustle: speed (px/s) at full volume, and that volume. */
 const ROLL_FULL = 5200;
 const ROLL_LOUD = 0.2;
 
@@ -42,7 +38,7 @@ class Sound {
 	private roll: { gain: GainNode; filter: BiquadFilterNode } | null = null;
 	private recent: number[] = [];
 
-	/** Tutti i suoni, calcolati fuori dalla pagina prima che servano. */
+	/** Synthesizes every sound in a worker ahead of time. */
 	prepare(): void {
 		const worker = new Worker(new URL('./sound-worker.ts', import.meta.url), { type: 'module' });
 		const orders: SoundOrder[] = [
@@ -64,12 +60,12 @@ class Sound {
 		for (const order of orders) worker.postMessage(order);
 	}
 
-	/** Il browser lascia suonare solo dopo un tocco: qui si accende. */
+	/** Must run inside a user gesture (autoplay policy). */
 	wake(): void {
 		if (this.context) return;
 		const context = new AudioContext();
 		this.context = context;
-		// Un limitatore: tanti libri insieme non devono mai gracchiare.
+		// Limiter so many simultaneous books never clip.
 		const limit = context.createDynamicsCompressor();
 		limit.threshold.value = -14;
 		limit.ratio.value = 6;
@@ -100,7 +96,6 @@ class Sound {
 		if (what === 'thud' && this.crowded(context.currentTime)) return;
 		const source = context.createBufferSource();
 		source.buffer = buffer;
-		// Mai due volte uguale: un soffio più alto o più basso, più piano o più forte.
 		source.playbackRate.value = 0.94 + Math.random() * 0.12;
 		const gain = context.createGain();
 		gain.gain.value = LOUD[what] * force * (0.85 + Math.random() * 0.3);
@@ -108,7 +103,7 @@ class Sound {
 		source.start();
 	}
 
-	/** Davanti a chi ascolta, a sinistra o a destra quanto il libro sullo schermo. */
+	/** Pans with the book's horizontal screen position. */
 	private place(context: AudioContext, x: number): PannerNode {
 		const place = context.createPanner();
 		place.panningModel = 'HRTF';
@@ -118,7 +113,7 @@ class Sound {
 		return place;
 	}
 
-	/** Lo scaffale che scorre: più va veloce, più il fruscio è forte e chiaro. `pace` in pixel al secondo. */
+	/** `pace` in px/s: faster scrolling is louder and brighter. */
 	rolling(pace: number): void {
 		const { context, out } = this;
 		const buffer = this.buffers.get('rolling');
@@ -151,7 +146,7 @@ class Sound {
 
 const sound = new Sound();
 
-/** I suoni si preparano a pagina ferma, e si accendono al primo tocco o tasto. Restituisce come smettere di aspettare. */
+/** Prepares sounds when idle and starts audio on the first pointer or key press. Returns a disposer. */
 export function wakeOnTouch(): () => void {
 	let prepared = false;
 	const prepare = () => {
@@ -162,7 +157,7 @@ export function wakeOnTouch(): () => void {
 	const wake = () => {
 		stop();
 		prepare();
-		// Accendere l'audio costa al browser decine di millisecondi: al tocco, quando ancora niente si muove.
+		// Starting audio costs tens of ms; do it on press, before anything animates.
 		sound.wake();
 	};
 	const stop = () => {
@@ -175,16 +170,14 @@ export function wakeOnTouch(): () => void {
 	return stop;
 }
 
-/** Qualcosa si è mosso: si sente, e sul telefono si tocca. */
 export function feel(what: BookEvent, felt: Felt = {}): void {
-	// Il browser lascia suonare e vibrare solo dopo un tocco: chi arriva da un link non ha ancora toccato.
+	// Sound and vibration require prior user activation.
 	if (!('userActivation' in navigator) || !navigator.userActivation.hasBeenActive) return;
 	sound.play(what, felt);
 	const buzz = BUZZ[what];
 	if (buzz !== undefined && 'vibrate' in navigator) navigator.vibrate(buzz);
 }
 
-/** Lo scaffale scorre, a questa velocità in pixel al secondo. */
 export function feelRolling(pace: number): void {
 	sound.rolling(pace);
 }

@@ -1,18 +1,13 @@
-/**
- * Scuotere il libro chiuso: conta quanto bruscamente la mano cambia velocità, non quanto va veloce. Girarlo piano non
- * smuove niente; a strattoni la copertina resta indietro e si solleva, e il libro segue la mano con il suo peso. Solo
- * conti, provati in shake.test.ts.
- */
+/** Shaking the closed book: jerks (not speed) lift the cover, and the book trails the hand on springs. */
 import type { Turn } from './spin.ts';
 
-/** Sotto questa accelerazione (rad/s²) la copertina non si accorge di niente; oltre, quanta ne prende. */
+/** Angular acceleration (rad/s²) below which the cover ignores the motion, and the share it takes above. */
 const CALM = 45;
 const TAKES = 0.21;
-/** Dall'altra parte lo strattone la ributta contro le pagine: ci batte. */
+/** Opposite jerks slam the cover back against the pages. */
 const BACK = 0.8;
-/** La velocità della mano arriva a scatti: si guarda la sua media. */
 const SMOOTHING = 45;
-/** Di quanto il libro si sposta e si inclina, per rad/s, e al massimo. */
+/** Drift and roll per rad/s, and their limits. */
 const DRIFT_PX = 2.7;
 const MAX_DRIFT_PX = 62;
 const ROLL = 0.011;
@@ -22,7 +17,7 @@ const DAMPING = 0.4;
 
 const clamp = (n: number, limit: number): number => Math.min(limit, Math.max(-limit, n));
 
-/** Una molla che insegue la mano. */
+/** Damped spring towards a moving goal. */
 class Follower {
 	at = 0;
 	private speed = 0;
@@ -49,7 +44,6 @@ export class Shake {
 	private last: Turn | null = null;
 	private rate: Turn = { yaw: 0, pitch: 0 };
 
-	/** Spostamento in pixel, e quanto si inclina. */
 	get x(): number {
 		return this.across.at;
 	}
@@ -62,7 +56,7 @@ export class Shake {
 		return this.tilt.at;
 	}
 
-	/** Un passo: `turn` è come la mano lo tiene adesso. Restituisce la spinta alla copertina, rad/s: positiva la apre, negativa la ributta. */
+	/** Returns the push on the cover in rad/s: positive opens it, negative slams it shut. */
 	step(turn: Turn, ms: number): number {
 		const dt = Math.min(0.05, ms / 1000);
 		const before = this.last ?? turn;
@@ -81,12 +75,11 @@ export class Shake {
 		return jerk >= 0 ? felt : -felt * BACK;
 	}
 
-	/** Vero se il libro si sta ancora muovendo con la mano. */
 	get moving(): boolean {
 		return ![this.across.still(0.25), this.down.still(0.25), this.tilt.still(0.0008)].every(Boolean);
 	}
 
-	/** Ripreso da un'altra parte: il salto non è uno strattone. */
+	/** Call after a discontinuity so the jump is not read as a jerk. */
 	forget(): void {
 		this.last = null;
 		this.rate = { yaw: 0, pitch: 0 };

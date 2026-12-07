@@ -1,4 +1,4 @@
-/** Un elemento dopo l'altro esce di scena; tutti insieme durano circa lo stesso, pochi o tanti che siano. */
+/** Staggered exit whose total duration stays about the same however many elements there are. */
 export async function leaveInTurn(
 	elements: readonly HTMLElement[],
 	keyframes: Keyframe[],
@@ -12,17 +12,16 @@ export async function leaveInTurn(
 				.animate(keyframes, {
 					duration,
 					delay: index * step,
-					// Parte e si ferma piano: niente scatti, la dissolvenza si vede tutta.
 					easing: 'cubic-bezier(.4,0,.2,1)',
 					fill: 'forwards'
 				})
-				// Un'animazione annullata conta come finita.
+				// A cancelled animation counts as finished.
 				.finished.catch(() => undefined)
 		)
 	);
 }
 
-/** Solo quelli che si vedono, più una fascia ai lati: gli altri non vale la pena aspettarli. */
+/** Elements within the view, plus `beside` pixels on each side. */
 export function visibleIn(
 	view: HTMLElement,
 	elements: Iterable<HTMLElement | undefined>,

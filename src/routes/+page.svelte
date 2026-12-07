@@ -27,19 +27,18 @@
 
 	onMount(wakeOnTouch);
 
-	/** Quanti libri si preparano per il primo volo: quelli che uno schermo largo mostra. */
+	/** Roughly what a wide screen shows; prepared ahead of the first flight. */
 	const WARM_BOOKS = 60;
 
 	let search = $state(untrack(() => data.criteria.query));
 	let menuOpen = $state(false);
 	let opened: OpenedBook | null = $state(null);
-	/** I libri che hanno lasciato lo scaffale: quello in mano, e quello che sta tornando. */
+	/** Books off the shelf: the one in hand and any still flying back. */
 	let away: string[] = $state([]);
-	/** I libri sullo scaffale: la pagina dal server più quelli caricati scorrendo. */
+	/** Server page plus pages loaded while scrolling. */
 	let loaded: Book[] = $derived(data.books);
 	let loading = false;
 	let top: HTMLElement | undefined = $state();
-	/** Le due viste sanno smontarsi; a schermo ce n'è una sola. */
 	let view:
 		| {
 				leave: () => Promise<void>;
@@ -48,17 +47,13 @@
 		  }
 		| undefined = $state();
 	let modal: { close: () => Promise<void> } | undefined = $state();
-	/** Il libro del link con cui si è arrivati: si apre una volta sola, a scaffale pronto. */
+	/** Book from a shared link, opened once the shelf is drawn. */
 	let linked = untrack(() => data.linked);
 	let switching = false;
-	/** Un clic arrivato a volo in corso: vale, appena i libri sono posati. */
+	/** A toggle clicked mid-flight, replayed once the books land. */
 	let switchAgain = false;
-	/** Il palcoscenico del passaggio tra le due viste. */
 	let stage: HTMLCanvasElement | undefined = $state();
-	/**
-	 * A che punto è il passaggio: con i libri in volo la vista d'arrivo è vuota e ferma; poi, atterrati, si disegna
-	 * sotto di loro; infine è lei.
-	 */
+	/** Transition phase: while flying the target view is empty and still; once landed it draws underneath. */
 	let arrival: 'none' | 'flying' | 'landed' = $state('none');
 	let shelfDrawn: (() => void) | undefined;
 
@@ -70,13 +65,12 @@
 		return TEXT.results.found(data.total, loaded.length, list);
 	});
 
-	/** Ricerca e filtri finiscono nell'URL; il server risponde con lo scaffale giusto. */
 	async function show(criteria: Criteria): Promise<void> {
 		const params = writeCriteria(criteria).toString();
 		await goto(params ? resolve(`/?${params}`) : resolve('/'), { replace: true, reset: false });
 	}
 
-	/** Il volo dei libri da una vista all'altra; null se qui non si può fare (niente WebGL, meno movimento). */
+	/** Null without WebGL or with reduced motion. */
 	async function prepareFlight(): Promise<ViewFlight | null> {
 		if (prefersReducedMotion.current || !stage) return null;
 		try {
@@ -88,12 +82,11 @@
 		}
 	}
 
-	/** Senza volo la vista di prima si smonta e basta; con meno movimento, nemmeno quello. */
 	function plainLeave(): Pick<ViewFlight, 'lift'> {
 		return { lift: () => (prefersReducedMotion.current ? undefined : view?.leave()) ?? Promise.resolve() };
 	}
 
-	/** Scaffale ed elenco sono gli stessi libri: i già caricati restano, e ognuno va al suo posto. */
+	/** Keeps already-loaded books across the switch. */
 	async function switchView(): Promise<void> {
 		if (opened) return;
 		if (switching) {
@@ -126,7 +119,7 @@
 		}
 	}
 
-	// Lo scaffale scalda i suoi libri disegnandoli; nell'elenco si fa nei momenti liberi, così il volo parte subito.
+	// In the list view, warm the 3D books during idle time so the flight to the shelf starts instantly.
 	$effect(() => {
 		if (!list || prefersReducedMotion.current) return;
 		const wanted = items.slice(0, WARM_BOOKS);
@@ -147,7 +140,7 @@
 	async function landBooks(flight: ViewFlight): Promise<void> {
 		await flight.land();
 		if (!list) {
-			// Lo scaffale in 3D si prepara solo ora, sotto i libri già fermi: durante il volo farebbe scattare.
+			// Building the 3D shelf during the flight would stutter, so it starts only after landing.
 			const drawn = new Promise<void>((done) => {
 				shelfDrawn = done;
 				setTimeout(done, 2500);
@@ -160,7 +153,7 @@
 		await flight.release();
 	}
 
-	/** La barra di ricerca va al suo nuovo posto scivolando, senza salti. */
+	/** FLIP the search bar to its new position. */
 	function glideFrom(before: number): void {
 		if (!top || prefersReducedMotion.current) return;
 		const moved = before - top.getBoundingClientRect().top;
@@ -189,12 +182,14 @@
 			if (criteria !== data.criteria) return;
 			const known = new Set(loaded.map((book) => book.id));
 			loaded = [...loaded, ...page.books.filter((book) => !known.has(book.id))];
+		} catch (error) {
+			report('loading more books', error);
 		} finally {
 			loading = false;
 		}
 	}
 
-	/** Il libro si apre, e l'indirizzo lo dice: si condivide, e il tasto indietro lo richiude. */
+	/** The URL names the open book, so it can be shared and Back closes it. */
 	function openBook(book: OpenedBook): void {
 		if (opened) return;
 		opened = book;
@@ -202,7 +197,6 @@
 		void goto(resolve(`/?${bookParams(data.criteria, id)}`), { state: { book: id }, shallow: true });
 	}
 
-	// Il tasto indietro toglie il libro dalla cronologia: la scheda si chiude.
 	let named = false;
 	$effect(() => {
 		const open = page.state.book !== undefined;
@@ -216,7 +210,7 @@
 		if (id === null) return;
 		const params = writeCriteria(data.criteria).toString();
 		void goto(params ? resolve(`/?${params}`) : resolve('/'), { state: {}, shallow: true, replace: true });
-		// Prima si vede lo scaffale, poi il libro ne esce.
+		// Let the shelf settle before the book leaves it.
 		setTimeout(() => void view?.openById?.(id), 2300);
 	}
 
@@ -226,7 +220,6 @@
 		return (next && (await view?.bring?.(next.book.id))) ?? null;
 	}
 
-	/** Cambia il libro in mano; nella cronologia prende il posto di quello di prima. */
 	function passTo(next: OpenedBook): void {
 		opened = next;
 		const id = next.book.id;
@@ -234,11 +227,10 @@
 		void goto(address, { state: { book: id }, shallow: true, replace: true });
 	}
 
-	/** Il libro è tornato: lo scaffale lo ridisegna nello stesso istante in cui il volo lo lascia. */
 	async function comeBack(id: string, source: HTMLElement): Promise<void> {
 		away = away.filter((other) => other !== id);
 		await tick();
-		source.dispatchEvent(new Event('dorso:book-return', { bubbles: true }));
+		source.dispatchEvent(new Event('shelf:book-return', { bubbles: true }));
 	}
 
 	async function closeBook(): Promise<void> {
@@ -247,10 +239,9 @@
 		away = [];
 		await tick();
 		source?.focus({ preventScroll: true });
-		// Il canvas del volo è appena sparito: ridisegna lo scaffale nello stesso paint,
-		// senza aspettare il rAF del MutationObserver e lasciare un fotogramma vuoto.
-		source?.dispatchEvent(new Event('dorso:book-return', { bubbles: true }));
-		// Chiuso dalla scheda, non dal tasto indietro: si torna all'indirizzo di prima.
+		// Redraw the shelf in the same paint the flight canvas disappears, avoiding an empty frame.
+		source?.dispatchEvent(new Event('shelf:book-return', { bubbles: true }));
+		// Closed from the dialog rather than Back: pop the history entry we pushed.
 		if (page.state.book !== undefined) {
 			named = false;
 			history.back();
@@ -352,7 +343,7 @@
 		padding: clamp(12px, 4svh, 64px) 0 0;
 	}
 
-	/* Sopra tutto, trasparente ai clic; si vede solo mentre i libri passano da una vista all'altra. */
+	/* Visible only during the shelf/list flight. */
 	.stage {
 		position: fixed;
 		inset: 0;
@@ -370,7 +361,6 @@
 		);
 	}
 
-	/* Il menu dei filtri si apre sopra lo scaffale. */
 	.top {
 		position: relative;
 		z-index: 10;
@@ -380,7 +370,6 @@
 		justify-content: flex-start;
 	}
 
-	/* Telefono in orizzontale: la ricerca in alto, e lo scaffale prende tutto il resto. */
 	@media (height <= 500px) {
 		main {
 			justify-content: flex-start;

@@ -1,7 +1,4 @@
-<!--
-  Il menu Material dei filtri: prima il filtro, poi il valore. I due pannelli scorrono
-  di lato e il menu cambia altezza con la molla dell'app.
--->
+<!-- Two-level filter menu: pick a filter, then its value. Panels slide sideways and the height springs. -->
 <script lang="ts">
 	import { tick } from 'svelte';
 	import { onClickOutside, watch } from 'runed';
@@ -27,16 +24,16 @@
 	interface Props {
 		filters: Filters;
 		open: boolean;
-		/** Iniziali dei cognomi presenti in catalogo: le altre lettere sono spente. */
+		/** Letters not listed are shown disabled. */
 		letters: string[];
-		/** I generi presenti in catalogo: gli altri si vedono, ma spenti. */
+		/** Genres not listed are shown disabled. */
 		genres: string[];
 		onchange: (filters: Filters) => void;
 	}
 
 	let { filters, open = $bindable(), letters, genres, onchange }: Props = $props();
 
-	/** Oltre questo numero di voci il menu non cresce più: si scorre. */
+	/** Past this many rows the menu scrolls instead of growing. */
 	const MAX_ROWS = 8;
 
 	const MENU_WIDTH = 272;
@@ -47,16 +44,15 @@
 
 	let box: HTMLElement | undefined = $state();
 	let openKey: FilterKey | null = $state(null);
-	/** Il pannello dei valori: scorre per conto suo, e si riapre sempre dall'inizio. */
 	let values: HTMLElement | undefined = $state();
 	let track: HTMLElement | undefined = $state();
-	/** Resta valorizzato mentre il pannello scorre indietro, così non si svuota a metà animazione. */
+	/** Kept while sliding back so the panel does not empty mid-animation. */
 	let shownKey: FilterKey = $state('genre');
 	let opensBeside = $state(true);
 
 	const families = $derived(genreFamilies(genres));
 	const active = $derived(activeFilterLabels(filters));
-	/** Per chi usa un lettore di schermo: quali filtri sono attivi. A vista c'è sempre e solo il nome del menu. */
+	/** Active filters, announced to screen readers only. */
 	const label = $derived(active.length === 0 ? TEXT.filters.none : active.join(' · '));
 	const menuHeight = $derived.by(() => {
 		if (!openKey) return 18 + FILTER_KEYS.length * FILTER_ROW_HEIGHT + (active.length > 0 ? 56 : 0);
@@ -79,15 +75,12 @@
 		}
 	);
 
-	/**
-	 * Si riapre sempre dal primo livello: il menu ci torna mentre è ancora chiuso e invisibile, senza
-	 * animazione, e solo dopo compare. Così non si vede mai scorrere indietro dal sottomenu.
-	 */
+	/** Always reopens at the top level, reset while still hidden so the slide back is never visible. */
 	async function toggle(): Promise<void> {
 		if (!open) {
 			openKey = null;
 			await tick();
-			// Il browser deve registrare il primo livello prima dell'apertura, o anima i due passaggi insieme.
+			// Force layout so the reset is not animated together with the opening.
 			track?.getBoundingClientRect();
 		}
 		open = !open;
@@ -126,7 +119,6 @@
 		aria-expanded={open}
 		aria-label="{TEXT.filters.name}: {label}"
 	>
-		<!-- L'icona compare sul telefono, dove i comandi stanno sotto il campo. -->
 		<Tune class="trigger-icon" aria-hidden="true" />
 		<span class="trigger-label">{TEXT.filters.name}</span>
 		{#if active.length > 0}<span class="badge" aria-hidden="true">{active.length}</span>{/if}
@@ -296,7 +288,6 @@
 		background: var(--md-primary);
 	}
 
-	/* Sul telefono i comandi hanno una riga loro: l'icona e la parola, in una pillola da toccare. */
 	@media (width <= 560px) and (height > 500px) {
 		.trigger {
 			gap: 8px;
@@ -375,7 +366,6 @@
 		transform: translateX(-50%);
 	}
 
-	/* Da chiuso niente altezza né scorrimento animati: il ritorno al primo livello resta invisibile. */
 	.menu:not(.open) {
 		transition-property: opacity, transform, visibility;
 	}
@@ -384,7 +374,7 @@
 		transition: none;
 	}
 
-	/* Ogni pannello è alto quanto il menu e scorre per conto suo: i generi sono molti, i filtri tre. */
+	/* Each panel scrolls on its own. */
 	.pane {
 		display: flex;
 		flex-direction: column;

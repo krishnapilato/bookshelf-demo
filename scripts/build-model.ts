@@ -1,12 +1,9 @@
-/**
- * Rigenera il libro, il legno e le icone con Blender (modalità senza interfaccia).
- * Blender si cerca in $BLENDER, poi nel PATH, poi nelle cartelle di installazione standard.
- */
+/** Rebuilds the book, wood and icons with headless Blender, found via $BLENDER, PATH, or the default install folder. */
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-/** Ogni programma di Blender e i file che produce. */
+/** Each Blender script and the files it produces. */
 const BUILDS = [
 	['blender/book.py', 'static/models/book.glb'],
 	['blender/book.py', 'static/models/book-shelf.glb', '--shelf'],
@@ -32,7 +29,7 @@ function findBlender(): string {
 			continue;
 		}
 	}
-	throw new Error('Blender non trovato: installalo o indica il percorso in BLENDER.');
+	throw new Error('Blender not found: install it or set BLENDER to its path.');
 }
 
 const blender = findBlender();

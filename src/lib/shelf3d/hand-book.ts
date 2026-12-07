@@ -1,6 +1,6 @@
 /**
- * Il libro da tenere in mano, uno solo che cambia veste: geometria, materiali e programmi restano, e per ogni libro si
- * ristampano soltanto dorso, copertina e prime pagine. La copertina prima del volo, le pagine quando è già in mano.
+ * A reusable book rig for the hand: geometry, materials and shaders persist, and only the spine, cover and first pages
+ * are reprinted per book (the cover before the flight, the pages once it is in hand).
  */
 import * as THREE from 'three';
 import type { ShelfItem } from '#lib/catalog/shelf.ts';
@@ -16,20 +16,19 @@ import { roomLight } from './room-light.ts';
 import { cssColor, drawBoardGrain, drawCoverPrint, drawPageEdges, drawSpineLabel } from './spine-label.ts';
 import { ageTint } from './wear.ts';
 
-/** La copertina stampata, rispetto al disegno: su un telefono ne basta meno, e si carica prima. */
+/** Cover texture scale; smaller screens get a cheaper texture. */
 const coverScale = (): number => (Math.max(window.innerWidth, window.innerHeight) < 1000 ? 2.5 : 4);
 
-/** La stanza si specchia anche sulla carta: presa così com'è, sarebbe accecante. */
+/** Paper tint that keeps the environment reflection from blowing out. */
 const PAPER = new THREE.Color(0.93, 0.91, 0.86);
 
-/** Quanta stanza si riflette in mano, e quanta luce diffusa le lascia il posto (book-model.ts: 1.6). */
+/** Environment intensity in hand, and how much hemisphere light (book-model.ts: 1.6) it replaces. */
 const ROOM = 0.46;
 const SKY = 1.6;
 const SKY_LESS = 1.02;
-/** Il taglio delle pagine, già chiaro, ne prende meno. */
 const PAGES_LESS = 0.2;
 
-/** Ciò che tutti i libri in mano hanno in comune. */
+/** Resources shared by every hand rig. */
 export interface HandKit {
 	model: THREE.Group;
 	renderer: THREE.WebGLRenderer;
@@ -52,7 +51,6 @@ export function createHandKit(renderer: THREE.WebGLRenderer, model: THREE.Group)
 	return { model, renderer, anisotropy, grain, leaves, edges, room: roomLight(renderer) };
 }
 
-/** Una stampa che si può rifare: stessa texture, disegno nuovo. */
 function printed(canvas: HTMLCanvasElement, anisotropy: number, flip = true): THREE.CanvasTexture {
 	const texture = new THREE.CanvasTexture(canvas);
 	texture.colorSpace = THREE.SRGBColorSpace;
@@ -61,7 +59,7 @@ function printed(canvas: HTMLCanvasElement, anisotropy: number, flip = true): TH
 	return texture;
 }
 
-/** Il raso è rosso, o oro sui libri già rossi: si deve vedere. */
+/** Red satin, or gold on red covers so it stays visible. */
 function ribbonColor(cover: THREE.Color): THREE.Color {
 	const { h, s } = cover.getHSL({ h: 0, s: 0, l: 0 });
 	const red = s > 0.3 && (h < 0.06 || h > 0.9);
@@ -72,13 +70,12 @@ export class HandBook {
 	readonly scene = new THREE.Scene();
 	readonly camera = new THREE.PerspectiveCamera();
 	readonly pages: OpenBook;
-	/** Il libro che veste, e se le pagine sono già stampate. */
 	item: ShelfItem | null = null;
 	busy = false;
 	private pagesReady = false;
 	private dressing = 0;
 	private dressed: Promise<void> = Promise.resolve();
-	/** Chi stampava per la veste di prima, o pagine già stampate da altri, smette. */
+	/** Stops stale print runs, or runs whose pages were already printed elsewhere. */
 	private readonly current = (run: number): boolean => run === this.dressing && !this.pagesReady;
 	private readonly lights = addLights(this.scene);
 	private readonly sky = this.scene.children.find((light) => light instanceof THREE.HemisphereLight);
@@ -92,7 +89,7 @@ export class HandBook {
 
 	constructor(private readonly kit: HandKit) {
 		const { grain, leaves, edges } = kit;
-		// Cartone rivestito di carta plastificata opaca: duro, con un velo di riflesso. La carta dentro, nessuno.
+		// Laminated board: matte with a faint clearcoat. Inside paper gets none.
 		const board = () =>
 			new THREE.MeshPhysicalMaterial({
 				bumpMap: grain,
@@ -107,7 +104,6 @@ export class HandBook {
 			CoverPrint: board(),
 			Cover: board(),
 			Endpaper: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }),
-			// I fogli in rilievo si vedono solo da vicino.
 			Pages: new THREE.MeshStandardMaterial({
 				map: edges,
 				bumpMap: leaves,
@@ -116,8 +112,8 @@ export class HandBook {
 				roughness: 1
 			})
 		};
-		// Gli spigoli e le ombre di contatto sono nei vertici: 0.5 è il colore pieno, quindi il colore vale il doppio.
-		// Una stampa c'è sempre, anche vuota: senza, il programma grafico sarebbe un altro e andrebbe rifatto in volo.
+		// Vertex colours bake edge wear at 0.5 = full colour, hence the ×2 colours.
+		// Always bind a (possibly blank) map so the shader program never changes mid-flight.
 		for (const material of [this.materials.Label, this.materials.CoverPrint]) {
 			material.map = printed(document.createElement('canvas'), kit.anisotropy, false);
 			const relief = printed(document.createElement('canvas'), kit.anisotropy, false);
@@ -138,15 +134,15 @@ export class HandBook {
 			mesh.castShadow = mesh.receiveShadow = true;
 		});
 		this.pages = new OpenBook(this.root, kit.anisotropy, this.materials.Endpaper);
-		// I fogli sono sottili: senza questo margine si farebbero ombra da soli, a puntini.
+		// Prevents shadow acne on the thin leaves.
 		for (const light of this.lights) light.shadow.normalBias = 8;
-		// Due perni: il centro per volare e ruotare, lo spigolo in basso per piegarsi come sullo scaffale.
+		// Two pivots: the centre for flight and rotation, the bottom edge for the shelf tilt.
 		this.hinge.add(this.root);
 		this.center.add(this.hinge);
 		this.scene.add(this.center, this.ribbon.mesh);
 	}
 
-	/** Dorso e copertina, un pezzo per fotogramma: basta un attimo, quello tra il dito giù e il dito su. */
+	/** Prints spine and cover one texture per frame, fast enough to finish between pointer down and up. */
 	dress(item: ShelfItem): Promise<void> {
 		if (this.item?.book.id !== item.book.id) {
 			this.item = item;
@@ -176,7 +172,7 @@ export class HandBook {
 		}
 	}
 
-	/** Una texture cambia misura solo se la si libera prima. */
+	/** A texture must be disposed before it can change size. */
 	private reprint(texture: THREE.Texture, canvas: HTMLCanvasElement): void {
 		const old = texture.image as HTMLCanvasElement;
 		if (old.width !== canvas.width || old.height !== canvas.height) texture.dispose();
@@ -185,7 +181,7 @@ export class HandBook {
 		this.kit.renderer.initTexture(texture);
 	}
 
-	/** Le pagine, una per momento libero. `now`: subito tutte, perché qualcuno sta già aprendo. */
+	/** Prints pages during idle time, or all at once with `now` when the user is already opening the book. */
 	async dressPages(now = false): Promise<void> {
 		const { item } = this;
 		if (!item || this.pagesReady) return;
@@ -200,7 +196,6 @@ export class HandBook {
 			[textures.card, () => drawCard(book)]
 		] as const) {
 			if (!now) await idle();
-			// Intanto qualcuno può averle stampate tutte, o il libro può aver cambiato veste.
 			if (!this.current(run)) return;
 			texture.image = draw();
 			texture.needsUpdate = true;
@@ -225,19 +220,18 @@ export class HandBook {
 		this.hinge.rotation.x = TILT * pose.tilt;
 		this.pages.place(reading, pose.thickness, pose.height);
 		placeLights(this.lights, this.center.position.y - pose.height / 2);
-		// Sullo scaffale la luce è quella degli altri; in mano ci si specchia la stanza.
+		// Blend from shelf lighting to the room reflection as the book comes into hand.
 		const room = pose.held ** 2;
 		this.scene.environmentIntensity = ROOM * room;
 		this.materials.Pages.color.copy(this.paper).multiplyScalar(1 - PAGES_LESS * room);
 		if (this.sky instanceof THREE.HemisphereLight) this.sky.intensity = SKY - SKY_LESS * room;
 	}
 
-	/** Il nastro dondola: vero finché non è fermo. */
 	swing(ms: number, { height, held }: Pose): boolean {
 		return this.ribbon.hang(this.root, height, held, ms);
 	}
 
-	/** Programmi e stampe comuni sulla scheda grafica, prima che servano. */
+	/** Uploads shared textures and compiles shaders ahead of use. */
 	async warm(): Promise<void> {
 		for (const texture of [this.kit.grain, this.kit.leaves, this.kit.edges, ...this.pages.all]) {
 			await idle();
@@ -248,7 +242,7 @@ export class HandBook {
 		this.ribbon.mesh.visible = true;
 		await renderer.compileAsync(this.scene, this.camera);
 		await idle();
-		// I programmi delle ombre si preparano solo disegnando: un pixel basta, e il prossimo disegno lo copre.
+		// Shadow programs compile only on draw; a 1×1 render is enough and gets overwritten.
 		renderer.setViewport(0, 0, 1, 1);
 		renderer.setScissor(0, 0, 1, 1);
 		renderer.render(this.scene, this.camera);

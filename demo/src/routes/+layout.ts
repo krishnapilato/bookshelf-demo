@@ -1,3 +1,3 @@
-// Un guscio fermo: la pagina la disegna il browser.
+// Static shell; the page renders client-side.
 export const ssr = false;
 export const prerender = true;

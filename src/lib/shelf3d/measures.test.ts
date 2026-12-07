@@ -4,10 +4,10 @@ import { BOOK_HEIGHT_M, KG_PER_METRE, MODEL_DEPTH, MODEL_THICKNESS } from './mea
 
 const file = (path: string) => readFileSync(new URL(`../../../${path}`, import.meta.url), 'utf8');
 
-/** Il valore di una costante scritta in un altro linguaggio: `NOME = 0.21` o `const NOME: f64 = 0.21;`. */
+/** Reads a constant from another language's source: `NAME = 0.21` or `const NAME: f64 = 0.21;`. */
 function constant(source: string, name: string): number {
 	const value = new RegExp(`^(?:const )?${name}(?:: f64)? = ([\\d.]+)`, 'm').exec(source)?.[1];
-	if (value === undefined) throw new Error(`Costante non trovata: ${name}`);
+	if (value === undefined) throw new Error(`Constant not found: ${name}`);
 	return Number(value);
 }
 

@@ -1,7 +1,4 @@
-/**
- * Tutti i libri dello scaffale in un colpo solo: piatti, pagine e risguardi di ogni libro sono istanze della stessa
- * geometria, quindi quaranta libri costano quattro disegni. Solo il dorso stampato è di ognuno.
- */
+/** Instanced shelf books: boards, pages and endpapers are shared instanced parts; only the printed spine is per book. */
 import * as THREE from 'three';
 import type { ShelfItem } from '#lib/catalog/shelf.ts';
 import { LEAN, TILT } from './book-model.ts';
@@ -10,11 +7,11 @@ import { MODEL_THICKNESS } from './measures.ts';
 import { cssColor, drawSpineLabel, SHELF_PX_PER_EM } from './spine-label.ts';
 import { ageTint } from './wear.ts';
 
-/** Quanti libri si possono vedere insieme: più di quelli che stanno su uno schermo 4K. */
+/** More than a 4K screen can show at once. */
 export const CAPACITY = 200;
-/** Oltre questo numero i dorsi non usati da più tempo lasciano la memoria della scheda grafica. */
+/** Past this many, least recently used spines are freed from GPU memory. */
 const KEPT = 220;
-/** Quanti millisecondi di un fotogramma si possono spendere a stampare dorsi: di più, l'animazione inciamperebbe. */
+/** Per-frame budget for printing spine textures. */
 const PRINT_MS = 2;
 
 interface Spine3D {
@@ -25,12 +22,11 @@ interface Spine3D {
 	used: number;
 }
 
-/** Le parti che si ripetono, e di che colore le vuole ogni libro. */
 type Part = 'Cover' | 'CoverPrint' | 'Endpaper' | 'Pages';
 const PARTS: readonly Part[] = ['Cover', 'CoverPrint', 'Endpaper', 'Pages'];
 const ENDPAPER = new THREE.Color(0xd7cfba).multiplyScalar(2);
 
-/** La geometria di un materiale del modello, già nella posa dell'origine. */
+/** Geometry of the model part with this material name, baked into world space. */
 function geometryOf(model: THREE.Group, name: string): THREE.BufferGeometry {
 	model.updateMatrixWorld(true);
 	let found: THREE.BufferGeometry | undefined;
@@ -39,7 +35,7 @@ function geometryOf(model: THREE.Group, name: string): THREE.BufferGeometry {
 		const mesh = node as THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
 		if (mesh.material.name === name) found ??= mesh.geometry.clone().applyMatrix4(mesh.matrixWorld);
 	});
-	if (!found) throw new Error(`Il modello dello scaffale non ha la parte ${name}`);
+	if (!found) throw new Error(`Shelf model has no ${name} part`);
 	return found;
 }
 
@@ -49,7 +45,7 @@ export class ShelfBooks {
 	private readonly blank: THREE.DataTexture;
 	private readonly spines = new Map<string, Spine3D>();
 	private clock = 0;
-	/** Tre perni, uno dentro l'altro, per trasformare una posa in una matrice sola. */
+	/** Nested pivots that turn a pose into a single matrix. */
 	private readonly center = new THREE.Group();
 	private readonly hinge = new THREE.Group();
 	private readonly root = new THREE.Group();
@@ -84,7 +80,7 @@ export class ShelfBooks {
 			Pages: part('Pages')
 		};
 		this.label = geometryOf(model, 'Label');
-		// Un dorso non ancora stampato è liscio, del suo colore: stesso programma di quelli stampati.
+		// Unprinted spines use a 1×1 white map so they share the printed spines' shader program.
 		this.blank = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
 		this.blank.needsUpdate = true;
 		this.center.add(this.hinge);
@@ -129,7 +125,7 @@ export class ShelfBooks {
 		spine.mesh.material.color.setRGB(2, 2, 2);
 	}
 
-	/** Stampa i dorsi che mancano, finché c'è tempo. Vero se ne restano. */
+	/** Prints missing spines within the frame budget; true if some remain. */
 	printSome(items: readonly ShelfItem[]): boolean {
 		const until = performance.now() + PRINT_MS;
 		for (const item of items) {
@@ -141,7 +137,7 @@ export class ShelfBooks {
 		return false;
 	}
 
-	/** Mette ogni libro al suo posto. Vero se qualche dorso è ancora da stampare. */
+	/** Returns true while some spines are still unprinted. */
 	place(placements: readonly Placement[], width: number, height: number): boolean {
 		this.clock++;
 		for (const { mesh } of this.spines.values()) mesh.visible = false;
@@ -197,6 +193,6 @@ export class ShelfBooks {
 	}
 }
 
-/** Due colori riusati: in un fotogramma ce ne vorrebbero ottanta nuovi. */
+/** Scratch colours to avoid per-frame allocations. */
 const COLOR = new THREE.Color();
 const SECOND = new THREE.Color();

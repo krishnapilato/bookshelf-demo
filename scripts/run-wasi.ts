@@ -1,4 +1,4 @@
-// Esegue un programma WASI compilato da cargo (prove e generatore della fisica), senza dargli file né variabili.
+// Runs a cargo-built WASI program (physics tests and generator) with no filesystem or environment access.
 import { readFile } from 'node:fs/promises';
 import { argv, exit } from 'node:process';
 import { WASI } from 'node:wasi';

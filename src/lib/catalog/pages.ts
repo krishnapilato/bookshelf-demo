@@ -1,12 +1,10 @@
-/** Le prime pagine di un libro: cosa c'è scritto, anche per chi le ascolta. Solo quello che la biblioteca sa davvero. */
 import { LOCALE, TEXT } from '#lib/text.ts';
 import type { Book } from './types.ts';
 
-/** Guardia, occhietto, frontespizio (con la scheda sul retro), ex libris, e un foglio bianco. */
+/** Endpaper, half title, title page (library card on its back), ex libris, blank leaf. */
 export const LEAVES = 5;
-/** Le aperture: nessuna pagina girata, una, due… */
 export const SPREADS = LEAVES + 1;
-/** Aprendolo si arriva qui: il frontespizio a destra. */
+/** Opening lands here, with the title page on the right. */
 export const FIRST_SPREAD = 2;
 
 const day = new Intl.DateTimeFormat(LOCALE, {
@@ -16,7 +14,6 @@ const day = new Intl.DateTimeFormat(LOCALE, {
 	timeZone: 'UTC'
 });
 
-/** Le righe della scheda, sul retro del frontespizio. */
 export function cardRows({ title, author, genres, year, addedAt }: Book): [string, string][] {
 	const rows: [string, string | undefined][] = [
 		[TEXT.card.title, title],
@@ -28,7 +25,7 @@ export function cardRows({ title, author, genres, year, addedAt }: Book): [strin
 	return rows.flatMap(([name, value]): [string, string][] => (value ? [[name, value]] : []));
 }
 
-/** L'apertura, a parole. */
+/** The spread as text, for screen readers. */
 export function spreadText(book: Book, turned: number): string {
 	const card = cardRows(book)
 		.map(([name, value]) => `${name}: ${value}`)

@@ -1,7 +1,4 @@
-<!--
-  Gli stessi libri dello scaffale in un elenco da leggere in orizzontale: titolo, autore sotto, anno a destra.
-  Si legge e basta: le righe non si aprono.
--->
+<!-- The shelf's books as a read-only list. -->
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { useEventListener, watch } from 'runed';
@@ -12,9 +9,8 @@
 
 	interface Props {
 		items: ShelfItem[];
-		/** I libri stanno arrivando in volo: le righe ci sono ma non si vedono, le apre ognuno arrivando. */
+		/** Books are flying in: rows stay hidden until each one lands. */
 		arriving: boolean;
-		/** L'elenco è quasi finito: è il momento di caricare altri libri. */
 		onneedmore: () => void;
 	}
 
@@ -22,11 +18,10 @@
 
 	const LOAD_AHEAD_PX = 600;
 	const ENTERING = 12;
-	/** Nata durante un passaggio: le righe si aprono da sole, senza l'entrata del primo caricamento. */
+	/** Mounted mid-transition: skip the first-load entrance. */
 	const landed = untrack(() => arriving);
 	let scroller: HTMLElement | undefined = $state();
 
-	/** Verso lo scaffale le righe se ne vanno una dopo l'altra, dall'alto. */
 	export async function leave(): Promise<void> {
 		if (!scroller) return;
 		const rows = visibleIn(scroller, scroller.querySelectorAll('li'));
@@ -53,7 +48,7 @@
 </script>
 
 <section class="list" aria-label={TEXT.list}>
-	<!-- Senza niente da premere dentro, è l'elenco stesso che si raggiunge e si scorre da tastiera. -->
+	<!-- Nothing inside is focusable, so the list itself takes focus for keyboard scrolling. -->
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 	<div
 		class="scroller"
@@ -66,7 +61,6 @@
 		{#if items.length > 0}
 			<ul class:arriving>
 				{#each items as item, index (item.book.id)}
-					<!-- Le prime salgono una dopo l'altra; quelle caricate scorrendo sono già al loro posto. -->
 					<li
 						data-part="row"
 						class:enter={!landed && index < ENTERING}
@@ -116,7 +110,6 @@
 		list-style: none;
 	}
 
-	/* Salgono piano e si dissolvono dentro, una dopo l'altra. */
 	li.enter {
 		animation: row-in 1100ms cubic-bezier(0.2, 0.6, 0.2, 1) backwards;
 		animation-delay: calc(var(--i, 0) * 60ms);
@@ -144,7 +137,7 @@
 		visibility: hidden;
 	}
 
-	/* Posto di larghezza fissa: i titoli restano allineati anche se i dorsi hanno spessori diversi. */
+	/* Fixed width keeps titles aligned whatever the spine thickness. */
 	.place {
 		display: grid;
 		flex: none;
@@ -158,7 +151,7 @@
 		border-radius: 1px;
 	}
 
-	/* A questa grandezza le scritte sarebbero illeggibili: resta il colore della tela, e il browser non le impagina. */
+	/* Unreadable at this size; skipping layout is cheaper. */
 	.place :global(.mini .label) {
 		display: none;
 	}

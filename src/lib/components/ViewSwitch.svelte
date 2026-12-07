@@ -1,7 +1,4 @@
-<!--
-  Un'icona sola, dentro la barra di ricerca accanto ai filtri: porta all'altra vista e si trasforma nella
-  prossima. È un link, perché la vista sta nell'URL come ricerca e filtri.
--->
+<!-- Toggles shelf/list. A real link, since the view lives in the URL. -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import listIcon from './icons/list.webp?url';
@@ -12,7 +9,7 @@
 
 	interface Props {
 		criteria: Criteria;
-		/** Il clic semplice passa di qui, per animare il cambio; con Ctrl o da tasto centrale resta un link. */
+		/** Plain clicks animate; modified clicks fall through to the link. */
 		onswitch: () => void;
 	}
 
@@ -51,7 +48,7 @@
 			transform var(--md-duration-spatial) var(--md-spring-spatial);
 	}
 
-	/* Piccoli oggetti veri (blender/icons.py): è l'icona a essere in rilievo. Passandoci sopra si alza. */
+	/* Rendered objects (blender/icons.py), so the icon itself lifts on hover. */
 	img {
 		width: 36px;
 		height: 36px;
@@ -60,7 +57,6 @@
 		pointer-events: none;
 	}
 
-	/* Niente alone: risponde l’oggetto. */
 	.icon-btn::before {
 		display: none;
 	}

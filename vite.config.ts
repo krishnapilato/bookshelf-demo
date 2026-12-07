@@ -4,26 +4,25 @@ import { sveltekit } from '@sveltejs/kit/vite';
 import icons from 'unplugin-icons/vite';
 import { defineConfig } from 'vitest/config';
 
-// In produzione solo il catalogo vero: senza Supabase il sito mostrerebbe i libri finti dello sviluppo.
-// Meglio una pubblicazione che fallisce.
+// Fail the production build rather than ship the mock catalog.
 if (
 	process.env['VERCEL_ENV'] === 'production' &&
 	!(process.env['SUPABASE_URL'] && process.env['SUPABASE_PUBLISHABLE_KEY'])
 ) {
 	throw new Error(
-		'Mancano SUPABASE_URL e SUPABASE_PUBLISHABLE_KEY: il sito non si pubblica con i libri finti.'
+		'SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY are missing: refusing to publish the mock catalog.'
 	);
 }
 
 export default defineConfig({
-	// Telefoni e computer dei lettori, anche non recentissimi: il codice resta moderno, il build no.
+	// Transpile for older devices; the source stays modern.
 	build: { target: 'baseline-widely-available' },
 	plugins: [
-		// Material Symbols Rounded, componenti Svelte in fase di build.
+		// Material Symbols Rounded as Svelte components at build time.
 		icons({ compiler: 'svelte' }),
 		sveltekit({
 			compilerOptions: { runes: true },
-			// Vercel imposta VERCEL=1 durante il build. Francoforte: i dati restano nell'Unione Europea.
+			// Vercel sets VERCEL=1 at build time. Frankfurt keeps data in the EU.
 			adapter: process.env['VERCEL']
 				? vercelAdapter({ runtime: 'nodejs26.x', regions: ['fra1'] })
 				: nodeAdapter(),

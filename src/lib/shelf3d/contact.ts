@@ -1,16 +1,13 @@
-/**
- * L'ombra stretta dove un libro tocca la tavola: senza, sembrerebbe appoggiato sul niente. Una per libro, tutte in un
- * disegno; se il libro si solleva, si stringe e sparisce.
- */
+/** Contact shadows where books touch the plank, one instanced draw; they shrink and fade as a book lifts. */
 import * as THREE from 'three';
 import type { Placement } from './engine.ts';
 import { plankSide } from './measures.ts';
 
-/** Quanto sporge davanti al libro, e da quanto in alto non si vede più (pixel). */
+/** Reach in front of the book, and the lift height at which it vanishes (px). */
 const REACH = 24;
 const FADES_AT = 46;
 const DARK = 0.62;
-/** Il dorso è tondo: sporge di tanto, in altezze di libro, e l'ombra comincia da lì sotto. */
+/** Rounded spine bulge, in book heights; the shadow starts under it. */
 const BULGE = 0.011;
 
 function gradient(): THREE.CanvasTexture {
@@ -32,7 +29,6 @@ export class Contact {
 	private readonly at = new THREE.Object3D();
 
 	constructor(scene: THREE.Scene, capacity: number) {
-		// Il lato scuro è quello verso il libro.
 		const plane = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0, 0, 0.5);
 		const material = new THREE.MeshBasicMaterial({
 			map: gradient(),
@@ -55,7 +51,6 @@ export class Contact {
 		visible: boolean
 	): void {
 		let count = 0;
-		/** Oltre la tavola non c'è niente su cui fare ombra. */
 		const edge = width / 2 - plankSide(width);
 		this.mesh.visible = visible;
 		for (const { pose } of visible ? placements : []) {

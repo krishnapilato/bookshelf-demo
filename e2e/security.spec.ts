@@ -52,7 +52,7 @@ test('methods the site never uses are refused', async ({ request }) => {
 	expect((await request.post('/?/prenota', { ...sameSite, form: { name: 'Maria' } })).status()).toBe(405);
 	expect((await request.put('/', sameSite)).status()).toBe(405);
 	expect((await request.delete('/', sameSite)).status()).toBe(405);
-	expect((await request.put('/')).status(), 'senza origin la protezione CSRF blocca prima').toBe(403);
+	expect((await request.put('/')).status(), 'without an origin, CSRF protection blocks first').toBe(403);
 });
 
 test('there is nowhere to reserve: the old pages are gone', async ({ page, request }) => {

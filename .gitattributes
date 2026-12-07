@@ -1,4 +1,4 @@
-# Fine riga LF ovunque, come in .editorconfig, anche su Windows.
+# LF line endings everywhere, as in .editorconfig, Windows included.
 * text=auto eol=lf
 *.png binary
 *.glb binary

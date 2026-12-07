@@ -1,13 +1,12 @@
-/** Quanti libri servono da una parte e dall'altra del primo che si vede: solo conti, provati in reach.test.ts. */
 interface Room {
-	/** Pixel da riempire dopo il primo libro, e prima. */
+	/** Pixels to fill after and before the lead book. */
 	ahead: number;
 	behind: number;
-	/** Righe che l'elenco può mostrare. */
+	/** Rows the list can show. */
 	rows: number;
 }
 
-/** Il primo libro e quello dopo l'ultimo. Alla fine dello scaffale lo spazio che avanza si riempie con quelli prima. */
+/** Returns [first, afterLast]. At the end of the shelf, leftover room is filled with earlier books. */
 export function reachFrom(widths: readonly number[], lead: number, room: Room): [number, number] {
 	let to = lead;
 	let left = room.ahead;

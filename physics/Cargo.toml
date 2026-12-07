@@ -3,7 +3,7 @@ name = "bookshelf-physics"
 version = "0.1.0"
 edition = "2024"
 publish = false
-description = "La fisica dei libri di Bookshelf: traiettorie calcolate con le forze, scritte in una tabella per il sito."
+description = "Bookshelf book physics: force-based trajectories written to a table for the site."
 
 [lints.rust]
 unsafe_code = "forbid"

@@ -3,18 +3,15 @@ build
 node_modules
 playwright-report
 test-results
-.env
-.env.*
-!.env.example
-.vercel
-
-.vercel
-
 .vercel
 .env*
+!.env.example
 
-# Copiati da demo/vite.config.ts
+# Local Claude Code launch config
+.claude/launch.json
+
+# Copied by demo/vite.config.ts
 demo/static
 
-# Compilazione di Rust
+# Rust build output
 physics/target/

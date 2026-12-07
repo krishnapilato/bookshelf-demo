@@ -1,9 +1,9 @@
-"""Le due icone del passaggio tra scaffale ed elenco, modellate e fotografate: piccoli oggetti veri, senza sfondo.
+"""The two icons for switching between shelf and list, modelled and rendered: small real objects, no background.
 
-Uso:  npm run model
-oppure: blender -b --factory-startup -P blender/icons.py -- src/lib/components/icons/list.webp src/lib/components/icons/shelf.webp
+Usage:  npm run model
+or:     blender -b --factory-startup -P blender/icons.py -- src/lib/components/icons/list.webp src/lib/components/icons/shelf.webp
 
-Le tele sono quelle dei dorsi (src/lib/styles/material.css), un poco più vive: a trenta pixel i colori si spengono.
+The cloths are the spine ones (src/lib/styles/material.css), a little brighter: at thirty pixels colours fade.
 """
 
 import math
@@ -41,7 +41,7 @@ def box(size, at, mat, bevel=0.06, roll=0.0):
 
 
 def book(width, height, depth, at, rgb, roll=0.0):
-    """Un libro in piedi: tela attorno, e sopra si vedono le pagine."""
+    """A standing book: cloth around it, pages visible on top."""
     x, y, z = at
     pivot = (x, y, z)
     cloth = material("Tela", rgb)
@@ -98,11 +98,10 @@ def shoot(build, output):
     data = bpy.data.cameras.new("Vista")
     data.type, data.ortho_scale = "ORTHO", 3.55
     camera = bpy.data.objects.new("Vista", data)
-    # Di tre quarti dall'alto: si vedono il davanti, il sopra e un fianco.
+    # Three-quarter view from above: front, top and one side.
     camera.location = (3.4, -8, 4.6)
     camera.rotation_euler = (math.radians(62), 0, math.radians(23))
     scene.collection.objects.link(camera)
-    # La camera guarda il centro degli oggetti.
     target = bpy.data.objects.new("Mira", None)
     target.location = (0, 0, -0.12)
     scene.collection.objects.link(target)
@@ -120,7 +119,7 @@ def shoot(build, output):
     scene.render.image_settings.quality = 90
     scene.render.filepath = os.path.abspath(output)
     bpy.ops.render.render(write_still=True)
-    print(f"Icona esportata in {output}")
+    print(f"Icon exported to {output}")
 
 
 if __name__ == "__main__":

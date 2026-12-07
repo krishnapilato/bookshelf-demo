@@ -1,7 +1,4 @@
-/**
- * La stanza che si riflette sul libro in mano: una finestra alta a sinistra, il soffitto chiaro, una lampada calda, il
- * pavimento di legno. Nessuna immagine: poche luci piatte in una scatola, sfocate una volta sola.
- */
+/** Procedural environment map (window, ceiling, warm lamp, wooden floor) prefiltered once with PMREM. */
 import * as THREE from 'three';
 
 function panel(

@@ -1,10 +1,7 @@
-/**
- * I suoni di un libro, campione per campione: carta che striscia e scricchiola, tela contro tela, cartone sul legno.
- * Nessuna nota: un libro non suona, fa rumore, e il legno lo smorza in pochi centesimi. Solo conti, senza browser.
- */
+/** Procedural book sounds (paper, bookcloth, board on wood), synthesized sample by sample with no browser APIs. */
 import type { BookEvent } from '#lib/shelf3d/held-book.ts';
 
-/** Un filtro a stato variabile: lascia passare la banda attorno a `hertz`, stretta quanto vuole `q`. */
+/** State-variable filter. */
 class Filter {
 	private low = 0;
 	private band = 0;
@@ -27,7 +24,7 @@ interface Kit {
 
 const noise = ({ random }: Kit): number => random() * 2 - 1;
 
-/** Sale in fretta e scende piano: da 0 a 1, e di nuovo a 0. */
+/** Envelope: fast attack, slow release, 0 → 1 → 0. */
 function swell(t: number, attack: number, curve = 2): number {
 	if (t <= 0 || t >= 1) return 0;
 	return t < attack ? Math.sin(((t / attack) * Math.PI) / 2) : (1 - (t - attack) / (1 - attack)) ** curve;
@@ -43,7 +40,7 @@ function render(
 	return out;
 }
 
-/** Fibre che si spezzano e si piegano: colpetti cortissimi, a caso, tanti quanti ne chiede `density` (al secondo). */
+/** Random micro-clicks of breaking fibres; `density` is clicks per second. */
 function crackle(kit: Kit, hertz: number): (density: number) => number {
 	const filter = new Filter(kit.rate);
 	let grain = 0;
@@ -60,7 +57,7 @@ function crackle(kit: Kit, hertz: number): (density: number) => number {
 	};
 }
 
-/** Attrito: un fruscio che prende e molla, come due tele che si sfregano. */
+/** Stick-slip friction noise. */
 function friction(kit: Kit, roughness: number): (hertz: number, q: number) => number {
 	const filter = new Filter(kit.rate);
 	const slow = new Filter(kit.rate);
@@ -70,7 +67,7 @@ function friction(kit: Kit, roughness: number): (hertz: number, q: number) => nu
 	};
 }
 
-/** Un rumore di questa altezza che si spegne in `seconds`: un colpo è fatto di tre o quattro di questi, e di nessuna nota. */
+/** A decaying band of noise; impacts layer a few of these. */
 interface Burst {
 	hertz: number;
 	seconds: number;
@@ -85,13 +82,13 @@ function bursts(kit: Kit, list: readonly Burst[]): (time: number) => number {
 			const answer = filters[i]?.step(noise(kit), hertz, 0.62);
 			const since = time - at;
 			if (!answer || since < 0) return sum;
-			// Niente scatto secco: due oggetti morbidi si toccano in un paio di millisecondi.
+			// Soft onset: two soft objects meet over a couple of milliseconds.
 			const shape = Math.min(1, since / 0.0018) * Math.exp(-since / seconds);
 			return sum + answer.band * shape * gain;
 		}, 0);
 }
 
-/** Tutti alla stessa forza: quanto si sente ognuno lo decide feel.ts. Le punte si arrotondano, non si tagliano. */
+/** Normalizes peaks with soft saturation; per-event loudness is set in feel.ts. */
 function level(samples: Float32Array<ArrayBuffer>, rate: number): Float32Array<ArrayBuffer> {
 	const window = Math.floor(rate * 0.02);
 	let loudest = 0;
@@ -113,17 +110,15 @@ function page(kit: Kit, seconds: number, strength: number): Float32Array<ArrayBu
 	const lay = new Filter(kit.rate);
 	return render(kit, seconds, (_, t) => {
 		const body = swell(t, 0.28, 1.7);
-		// L'aria sotto il foglio non è costante: il foglio vibra.
 		const shake = 0.45 + 0.55 * Math.min(1, Math.abs(flutter.step(noise(kit), 34, 0.8).low) * 7);
 		const rush = air.step(noise(kit), 600 + 1900 * Math.sin(Math.PI * t), 0.6).band * body * shake * 0.6;
 		const crisp = fibres(520 * body) * body * 1.5;
-		// Alla fine si posa: un soffio basso e breve.
 		const rest = swell((t - 0.74) / 0.22, 0.1, 2.4);
 		return (rush + crisp + lay.step(noise(kit), 620, 0.8).low * rest * 0.5) * strength;
 	});
 }
 
-/** Tela su tela: un libro che si sfila o si infila. `into`: si stringe, e alla fine si ferma. */
+/** Cloth on cloth as a book slides out, or in (`into`) where it tightens and stops. */
 function rub(kit: Kit, seconds: number, strength: number, into: boolean): Float32Array<ArrayBuffer> {
 	const cloth = friction(kit, 90);
 	const fibres = crackle(kit, 2600);
@@ -136,10 +131,9 @@ function rub(kit: Kit, seconds: number, strength: number, into: boolean): Float3
 	});
 }
 
-/** Il libro tocca il ripiano: cartone e carta sul legno massiccio. */
 function onWood(kit: Kit, strength: number, heavy: number): Float32Array<ArrayBuffer> {
 	const low = 1.2 - 0.4 * heavy;
-	// Il piede tocca, poi l'altro spigolo: due contatti vicinissimi, e le pagine dentro che si assestano.
+	// Two close contacts (one corner, then the other) and the pages settling.
 	const second = 0.024 + 0.016 * kit.random();
 	const hit = bursts(kit, [
 		{ hertz: 230 * low, seconds: 0.018, gain: 0.75 + 0.35 * heavy },
@@ -152,7 +146,6 @@ function onWood(kit: Kit, strength: number, heavy: number): Float32Array<ArrayBu
 	return render(kit, 0.2, (time) => hit(time) * strength);
 }
 
-/** La copertina che batte sulle pagine: aria che esce, cartone su carta. */
 function clap(kit: Kit): Float32Array<ArrayBuffer> {
 	const puff = new Filter(kit.rate);
 	const hit = bursts(kit, [
@@ -162,14 +155,12 @@ function clap(kit: Kit): Float32Array<ArrayBuffer> {
 		{ hertz: 3600, seconds: 0.016, gain: 0.1 }
 	]);
 	return render(kit, 0.26, (time) => {
-		// Prima l'aria che scappa tra le pagine, poi il cartone.
 		const air = puff.step(noise(kit), 1300 * Math.exp(-time / 0.09) + 260, 0.6).band;
 		const breath = Math.min(1, time / 0.03) * Math.exp(-Math.max(0, time - 0.03) / 0.04);
 		return air * breath * 0.28 + (time > 0.03 ? hit(time - 0.03) : 0);
 	});
 }
 
-/** La cerniera di tela che cede: pochi scricchiolii lenti, poi la carta. */
 function hinge(kit: Kit): Float32Array<ArrayBuffer> {
 	const cloth = friction(kit, 28);
 	const creak = crackle(kit, 1500);
@@ -179,7 +170,6 @@ function hinge(kit: Kit): Float32Array<ArrayBuffer> {
 	});
 }
 
-/** In mano: il palmo che prende la tela, quasi niente. */
 function palm(kit: Kit): Float32Array<ArrayBuffer> {
 	const soft = new Filter(kit.rate);
 	const fibres = crackle(kit, 2200);
@@ -190,7 +180,7 @@ function palm(kit: Kit): Float32Array<ArrayBuffer> {
 	});
 }
 
-/** Un minuto di scaffale che scorre, da ripetere: tela e legno, senza inizio né fine. */
+/** Seamless loop for the scrolling shelf. */
 export function rolling(rate: number, random: () => number): Float32Array<ArrayBuffer> {
 	const kit: Kit = { rate, random };
 	const cloth = friction(kit, 60);
@@ -198,7 +188,7 @@ export function rolling(rate: number, random: () => number): Float32Array<ArrayB
 	const seconds = 2.4;
 	const blend = 0.3;
 	const raw = render(kit, seconds + blend, () => cloth(1100, 0.5) * 0.55 + fibres(60) * 0.4);
-	// La coda si fonde con l'inizio: ripetendolo non si sente la giunta.
+	// Crossfade the tail into the head so the loop has no seam.
 	const length = Math.floor(seconds * rate);
 	const tail = raw.length - length;
 	for (let i = 0; i < tail; i++) {
@@ -208,7 +198,7 @@ export function rolling(rate: number, random: () => number): Float32Array<ArrayB
 	return raw.slice(0, length);
 }
 
-/** `heavy`: 0 un libro sottile, 1 uno spesso. */
+/** `heavy`: 0 for a thin book, 1 for a thick one. */
 export function synthesize(
 	what: BookEvent,
 	heavy: number,
@@ -241,7 +231,7 @@ function raw(what: BookEvent, heavy: number, kit: Kit): Float32Array<ArrayBuffer
 	}
 }
 
-/** L'eco di una stanza con i libri: corta e scura, perché la carta la assorbe. */
+/** Short, dark impulse response of a book-lined room. */
 export function room(rate: number, random: () => number): Float32Array<ArrayBuffer> {
 	const kit: Kit = { rate, random };
 	const walls = new Filter(rate);

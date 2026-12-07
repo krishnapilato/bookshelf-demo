@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createReading } from './reading.ts';
 import { Shake } from './shake.ts';
 
-/** Scuote avanti e indietro: ampiezza in radianti, volte al secondo. Quanto si apre la copertina, e quanto si sposta. */
+/** Shakes back and forth (amplitude in radians, frequency in Hz); returns cover opening and drift. */
 function shaken(amplitude: number, hertz: number): { cover: number; drift: number; claps: number } {
 	const shake = new Shake();
 	const reading = createReading(5);

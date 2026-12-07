@@ -8,7 +8,6 @@ import {
 } from '#lib/server/catalog.ts';
 import type { PageServerLoad } from './$types';
 
-/** Senza ricerca né filtri: lo scaffale d'apertura. Altrimenti la prima pagina dei risultati. */
 export const load: PageServerLoad = async ({ url }) => {
 	const criteria = readCriteria(url.searchParams);
 	const shelf = hasCriteria(criteria)

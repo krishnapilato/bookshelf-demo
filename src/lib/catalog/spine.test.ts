@@ -10,7 +10,7 @@ const tokens = readFileSync(new URL('../styles/material.css', import.meta.url), 
 function resolveColor(cssValue: string): string {
 	const name = /^var\((--[\w-]+)\)$/.exec(cssValue)?.[1];
 	const hex = name ? new RegExp(`${name}:\\s*(#[0-9a-f]{6})`, 'i').exec(tokens)?.[1] : undefined;
-	if (!hex) throw new Error(`Colore non risolto: ${cssValue}`);
+	if (!hex) throw new Error(`Unresolved colour: ${cssValue}`);
 	return hex;
 }
 
@@ -64,7 +64,7 @@ describe('spineFor', () => {
 	});
 
 	it('prints titles with WCAG AA contrast (4.5:1) on every palette a spine can get', () => {
-		const anyBook = (i: number) => ({ id: `id-${i.toString()}`, title: 'Titolo', author: 'Autore' });
+		const anyBook = (i: number) => ({ id: `id-${i.toString()}`, title: 'Title', author: 'Author' });
 		const palettes = new Set(
 			Array.from({ length: 2000 }, (_, i) => spineFor(anyBook(i))).map(
 				(s) => `${s.foreground}|${s.background}|${s.accent}|${s.ribbon}`
@@ -74,21 +74,21 @@ describe('spineFor', () => {
 		for (const palette of palettes) {
 			const [foreground = '', background = ''] = palette.split('|');
 			const ratio = contrast(resolveColor(foreground), resolveColor(background));
-			expect(ratio, `${foreground} su ${background}`).toBeGreaterThanOrEqual(4.5);
+			expect(ratio, `${foreground} on ${background}`).toBeGreaterThanOrEqual(4.5);
 		}
 	});
 });
 
 describe('spine cloths', () => {
 	it('keep the rule visible on its cloth (3:1, the WCAG minimum for graphics)', () => {
-		const anyBook = (i: number) => ({ id: `id-${i.toString()}`, title: 'Titolo', author: 'Autore' });
+		const anyBook = (i: number) => ({ id: `id-${i.toString()}`, title: 'Title', author: 'Author' });
 		const pairs = new Set(
 			Array.from({ length: 2000 }, (_, i) => spineFor(anyBook(i))).map((s) => `${s.accent}|${s.background}`)
 		);
 		for (const pair of pairs) {
 			const [accent = '', background = ''] = pair.split('|');
 			const ratio = contrast(resolveColor(accent), resolveColor(background));
-			expect(ratio, `${accent} su ${background}`).toBeGreaterThanOrEqual(3);
+			expect(ratio, `${accent} on ${background}`).toBeGreaterThanOrEqual(3);
 		}
 	});
 });

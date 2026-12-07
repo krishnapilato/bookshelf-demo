@@ -1,6 +1,6 @@
 <!--
-  La tavola in 3D, da sola: si disegna una volta e resta, anche mentre i libri volano tra scaffale ed elenco. Sopra, lo
-  strato dei libri la ridisegna uguale, con le loro ombre.
+  The bare 3D plank. It stays put while books fly between shelf and list; the book layer above redraws it identically,
+  shadows included.
 -->
 <script lang="ts">
 	import { asset } from '$app/paths';
@@ -37,7 +37,7 @@
 <canvas bind:this={canvas} class:drawn aria-hidden="true"></canvas>
 
 <style>
-	/* Lo stesso posto dello strato dei libri: stessa vista, stessa prospettiva. */
+	/* Must match the book layer's box so the perspective lines up. */
 	canvas {
 		position: absolute;
 		right: 0;

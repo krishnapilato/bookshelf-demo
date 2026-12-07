@@ -1,13 +1,13 @@
-/** Il nastro segnalibro: la catenella di strand.ts vestita di raso. */
+/** The bookmark ribbon mesh over strand.ts. */
 import * as THREE from 'three';
 import { STRAND_POINTS, Strand } from './strand.ts';
 
-/** Da dove esce, nello spazio del modello: il piede del blocco delle pagine, verso il taglio. */
+/** Attachment point in model space: the foot of the text block, towards the fore-edge. */
 const FOOT = new THREE.Vector3(-0.006, 0.02, -0.4);
-/** Lungo e largo quanto, in altezze di libro. */
+/** In book heights. */
 const LENGTH = 0.2;
 const HALF_WIDTH = 0.0135;
-/** La punta è tagliata di sbieco. */
+/** Slant of the cut tip. */
 const CUT = 0.6;
 
 export class Ribbon {
@@ -28,7 +28,7 @@ export class Ribbon {
 		this.strand.reset();
 	}
 
-	/** `out`: quanto è uscito, da 0 (in mezzo agli altri libri) a 1 (in mano). Vero finché dondola. */
+	/** `out`: 0 on the shelf to 1 in hand. Returns true while swinging. */
 	hang(root: THREE.Object3D, height: number, out: number, ms: number): boolean {
 		this.mesh.visible = out > 0.02;
 		if (!this.mesh.visible) {
@@ -37,7 +37,6 @@ export class Ribbon {
 		}
 		root.updateWorldMatrix(true, false);
 		root.localToWorld(this.anchor.copy(FOOT));
-		// Largo lungo la profondità del libro: gira con lui.
 		this.along
 			.set(0, 0, 1)
 			.transformDirection(root.matrixWorld)

@@ -1,7 +1,4 @@
-<!--
-  Il dorso di un libro. Lo usano sia lo scaffale (come <button>) sia la modale (come <div> che vola e ruota).
-  Le misure sono in em: la grandezza la decide la font-size del contenitore.
--->
+<!-- A book spine, sized in em: the container's font size sets its scale. -->
 <script lang="ts">
 	import type { HTMLAttributes } from 'svelte/elements';
 	import type { Book } from '#lib/catalog/types.ts';
@@ -76,7 +73,7 @@
 		cursor: var(--cursor-grab);
 	}
 
-	/* Il nastrino segnalibro: il libro è in prestito. */
+	/* Ribbon marks a book on loan. */
 	.ribbon {
 		position: absolute;
 		top: -1.5em;
@@ -88,7 +85,6 @@
 		clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%);
 	}
 
-	/* Il testo corre lungo il dorso: lo giriamo di -90°. */
 	.label {
 		position: absolute;
 		left: 50%;

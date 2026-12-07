@@ -7,7 +7,7 @@ declare global {
 		// interface Locals {}
 		// interface PageData {}
 		interface PageState {
-			/** Il libro aperto: il tasto indietro lo richiude. */
+			/** The open book, so the back button closes it. */
 			book?: string;
 		}
 		// interface Platform {}
