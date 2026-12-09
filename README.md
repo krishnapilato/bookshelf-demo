@@ -16,8 +16,7 @@
 A library catalogue as a **3D bookshelf you can browse**, or as a plain list, with search and filters. Read-only: no
 forms, no cookies, no personal data.
 
-**[Try it](https://krishnapilato.github.io/bookshelf-demo/)** — a demo with 10,000 invented books. The live demo shows
-only this bookshelf, not the whole Bookshelf suite.
+**[Try it](https://krishnapilato.github.io/bookshelf-demo/)** — a demo with 10,000 invented books.
 
 > **Only the shelf.** The live demo shows the browsable bookshelf — the 3D shelf and the list — not the whole Bookshelf
 > suite. Catalogue management and back-office features are not part of this demo.
