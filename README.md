@@ -204,3 +204,7 @@ to GitHub Pages. If a check fails, nothing is published.
 ## Author
 
 [Khova Krishna Pilato](https://github.com/krishnapilato)
+
+## License
+
+All rights reserved — see LICENSE
